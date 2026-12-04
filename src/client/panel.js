@@ -1,9 +1,11 @@
 import React from 'react'
 import { direction, displayPct, displayTime, displayValue, INTERVALS, SEEDS, symbol } from '../shared/model.js'
-import { marketWindow } from '../host/market-clock.js'
 import { fullClock } from '../shared/time.js'
-import { t } from './strings.js'
+import { strings, t } from './strings.js'
+import { quoteStatus, shouldFlash, statusText } from './view.js'
 import stylesheet from './panel.css'
+
+export { quoteStatus, statusText } from './view.js'
 
 const h = React.createElement
 export const fullTime = fullClock
@@ -39,48 +41,60 @@ const REASON_KEYS = {
 const sourceName = provider => SOURCE_KEYS[provider] ? t(SOURCE_KEYS[provider]) : provider
 const reasonText = code => REASON_KEYS[code] ? t(REASON_KEYS[code]) : code
 
-/**
- * One stable token per display state. Localizing the token in `statusText()`
- * keeps the comparisons below independent of the active language.
- */
-export function quoteStatus(row, quote, state, changedAt, interval) {
-  if (state === 'halted') return 'halted'
-  if (state === 'provider-error') return quote ? 'cached' : 'sourceError'
-  if (state === 'no-quote') return quote ? 'cached' : 'noTrade'
-  if (!quote) return 'pending'
-  if (!state) return 'cached'
-  const windowState = marketWindow(row.market, changedAt)
-  if (windowState === 'weekend' || windowState === 'outside') return 'closed'
-  if (windowState === 'break') return 'break'
-  if (quote.quoteAt == null) return 'unknownTime'
-  if (changedAt - quote.quoteAt > Math.max(60_000, interval * 3000)) return 'stale'
-  return null
+/** Problems warn or error; ordinary session states stay quiet. */
+const STATUS_KIND = {
+  halted: 'warn', cached: 'muted', sourceError: 'error', noTrade: 'muted', pending: 'muted',
+  closed: 'muted', break: 'muted', unknownTime: 'muted', stale: 'warn',
 }
 
-export const statusText = token => token ? t('status.' + token) : ''
+function StatusBadge({ token }) {
+  if (!token) return null
+  return h('span', { className: 'sw-status', 'data-kind': STATUS_KIND[token] || 'muted' },
+    h('span', { className: 'sw-status-dot', 'aria-hidden': true }), statusText(token))
+}
+
+export function useFlash(value) {
+  const previous = React.useRef(value)
+  const [flash, setFlash] = React.useState(false)
+  React.useEffect(() => {
+    if (shouldFlash(previous.current, value)) {
+      previous.current = value
+      setFlash(true)
+      const timer = setTimeout(() => setFlash(false), 550)
+      return () => clearTimeout(timer)
+    }
+    previous.current = value
+  }, [value])
+  return flash
+}
 
 function Label({ children }) { return h('span', { className: 'sw-tag' }, children) }
 
-function QuoteRow({ row, quote, status, position, length, pinned, onTicker, reveal, store }) {
+const QuoteRow = React.memo(function QuoteRow(
+  { row, quote, status, position, length, pinned, onTicker, reveal, store, localeVersion },
+) {
   const [confirm, setConfirm] = React.useState(false)
   const [expanded, setExpanded] = React.useState(false)
   const trigger = React.useRef(null)
+  const flash = useFlash(quote?.last)
   React.useEffect(() => {
     if (reveal === undefined) return
     setExpanded(true)
     trigger.current?.scrollIntoView({ block: 'nearest' })
     trigger.current?.focus({ preventScroll: true })
   }, [reveal])
-  return h('li', { className: 'sw-row', 'data-symbol': row.id },
+  return h('li', { className: 'sw-row', 'data-symbol': row.id, 'data-flash': flash || undefined },
     h('button', { className: 'sw-quote', ref: trigger, type: 'button', 'aria-expanded': expanded, onClick: () => setExpanded(!expanded) },
       h('span', { className: 'sw-identity' },
         h('span', { className: 'sw-name' }, quote?.name || row.name || row.id),
         h('span', { className: 'sw-code' }, row.market + ' ' + row.code,
           pinned && h('span', { className: 'sw-pin-indicator', title: t('row.pinned') }, icon('pin')))),
       h('span', { className: 'sw-price' }, priceText(quote?.last)),
-      h('span', { className: 'sw-move', 'data-side': direction(quote?.changePct) }, displayPct(quote?.changePct))),
+      h('span', { className: 'sw-move', 'data-side': direction(quote?.changePct) },
+        h('span', { className: 'sw-move-pct' }, displayPct(quote?.changePct)),
+        h('span', { className: 'sw-move-amount' }, displayValue(quote?.change, { sign: true })))),
     (status || expanded) && h('div', { className: 'sw-row-meta' },
-      status && h(Label, null, statusText(status)),
+      h(StatusBadge, { token: status }),
       quote?.quoteAt && h('span', { title: t('row.timeTitle', { time: fullTime(quote.quoteAt) }) }, displayTime(quote.quoteAt))),
     expanded && h('div', { className: 'sw-details' },
       h('dl', null,
@@ -100,7 +114,15 @@ function QuoteRow({ row, quote, status, position, length, pinned, onTicker, reve
           h(IconButton, { name: 'up', label: t('action.moveUp'), disabled: position <= 0, onClick: () => store.move(row.id, -1) }),
           h(IconButton, { name: 'down', label: t('action.moveDown'), disabled: position >= length - 1, onClick: () => store.move(row.id, 1) }),
           h('button', { className: 'sw-text sw-danger', type: 'button', onClick: () => setConfirm(true) }, t('action.remove')))))
-}
+}, (previous, next) => previous.quote === next.quote
+  && previous.status === next.status
+  && previous.position === next.position
+  && previous.length === next.length
+  && previous.pinned === next.pinned
+  && previous.onTicker === next.onTicker
+  && previous.reveal === next.reveal
+  && previous.row === next.row
+  && previous.localeVersion === next.localeVersion)
 
 function TickerSettings({ prefs, cached, store }) {
   const rows = new Map(prefs.rows.map(row => [row.id, row]))
@@ -116,10 +138,66 @@ function TickerSettings({ prefs, cached, store }) {
     })) : h('p', null, t('ticker.empty')))
 }
 
+function SettingsView({ prefs, cached, stats, store, onDone }) {
+  const [draft, setDraft] = React.useState('')
+  const [transfer, setTransfer] = React.useState(null)
+  const [copied, setCopied] = React.useState(false)
+
+  async function copyAll() {
+    const text = JSON.stringify(store.exportPrefs(), null, 2)
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+      setTransfer(null)
+      setTimeout(() => setCopied(false), 1800)
+    } catch {
+      setDraft(text)
+      setTransfer({ fallback: true })
+    }
+  }
+
+  function runImport() {
+    const result = store.importPrefs(draft)
+    setTransfer(result ? { added: result.added, skipped: result.skipped } : { invalid: true })
+    if (result?.added) setDraft('')
+  }
+
+  return h('div', { className: 'sw-settings-view' },
+    h('div', { className: 'sw-view-head' },
+      h('h3', null, t('settings.title')),
+      h('button', { type: 'button', className: 'sw-text', onClick: onDone }, t('settings.done'))),
+    h('label', null, t('settings.interval'), h('select', { value: prefs.settings.interval, onChange: e => store.configure({ interval: Number(e.target.value) }) },
+      INTERVALS.map(value => h('option', { key: value, value }, t('settings.interval.option', { seconds: value }))))),
+    h('label', null, t('settings.upColor'), h('select', { value: prefs.settings.upColor, onChange: e => store.configure({ upColor: e.target.value }) },
+      h('option', { value: 'red' }, t('settings.upColor.red')), h('option', { value: 'green' }, t('settings.upColor.green')))),
+    h(TickerSettings, { prefs, cached, store }),
+    h('div', { className: 'sw-ticker-settings' },
+      h('h3', null, t('settings.data')),
+      h('div', { className: 'sw-row-tools' },
+        h('button', { type: 'button', className: 'sw-text', onClick: copyAll }, copied ? t('settings.copied') : t('settings.export'))),
+      h('textarea', {
+        className: 'sw-import', rows: 3, value: draft, placeholder: t('settings.importPlaceholder'),
+        'aria-label': t('settings.import'), onChange: e => setDraft(e.target.value),
+      }),
+      h('div', { className: 'sw-row-tools' },
+        h('button', { type: 'button', className: 'sw-text', disabled: !draft.trim(), onClick: runImport }, t('settings.importRun'))),
+      transfer && h('p', { className: 'sw-message', role: 'status' },
+        transfer.invalid ? t('settings.importInvalid')
+          : transfer.fallback ? t('settings.exportFallback')
+            : transfer.added === 0 && !transfer.skipped ? t('settings.importEmpty')
+              : t('settings.importResult', { added: transfer.added ?? 0, skipped: transfer.skipped ?? 0 }))),
+    h('div', { className: 'sw-ticker-settings' },
+      h('h3', null, t('settings.stats')),
+      h('p', null, t('settings.statsValue', { opened: stats.opened, refreshes: stats.refreshes, failures: stats.failures }))),
+    h('p', { className: 'sw-settings-note' }, t('settings.source')),
+    h('p', { className: 'sw-settings-note' }, t('settings.disclaimer')))
+}
+
 export function createPanel({ store, api, refresh, watchPanel }) {
   return function Panel({ useTabInfo }) {
     const { tab } = useTabInfo()
     const state = React.useSyncExternalStore(store.subscribe, store.get)
+    const localeVersion = React.useSyncExternalStore(strings.subscribe, strings.version)
     const [searching, setSearching] = React.useState(false)
     const [showSettings, setShowSettings] = React.useState(false)
     const [query, setQuery] = React.useState('')
@@ -127,7 +205,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const [finding, setFinding] = React.useState(false)
     const [sort, setSort] = React.useState('manual')
     const queryRef = React.useRef(null)
-    const { prefs, cached, live, issues, loading, lastChecked, error } = state
+    const { prefs, cached, live, issues, loading, lastChecked, error, stats } = state
 
     React.useEffect(() => {
       if (tab.visible) return watchPanel()
@@ -196,51 +274,47 @@ export function createPanel({ store, api, refresh, watchPanel }) {
           h(IconButton, { name: 'refresh', label: t('action.refresh'), disabled: loading || !rows.length, onClick: () => void refresh() }),
           h(IconButton, { name: 'settings', label: t('action.settings'), active: showSettings, 'aria-expanded': showSettings, onClick: () => { setSearching(false); setShowSettings(!showSettings) } }))),
       error && h('p', { className: 'sw-alert', role: 'alert' }, error),
-      showSettings && h('div', { className: 'sw-card sw-settings' },
-        h('label', null, t('settings.interval'), h('select', { value: prefs.settings.interval, onChange: e => store.configure({ interval: Number(e.target.value) }) },
-          INTERVALS.map(value => h('option', { key: value, value }, t('settings.interval.option', { seconds: value }))))),
-        h('label', null, t('settings.upColor'), h('select', { value: prefs.settings.upColor, onChange: e => store.configure({ upColor: e.target.value }) },
-          h('option', { value: 'red' }, t('settings.upColor.red')), h('option', { value: 'green' }, t('settings.upColor.green')))),
-        h(TickerSettings, { prefs, cached, store }),
-        h('p', null, t('settings.source'))),
-      searching && h('div', { className: 'sw-card' },
-        h('form', { className: 'sw-search', role: 'search', onSubmit: e => { e.preventDefault(); const first = [...candidates.values()].find(row => !watched.has(row.id)); if (first) add(first) } },
-          icon('search'),
-          h('input', { autoComplete: 'off', maxLength: 48, placeholder: t('search.placeholder'), 'aria-label': t('search.label'), value: query, ref: queryRef,
-            onChange: e => setQuery(e.target.value),
-            onKeyDown: e => { if (e.key === 'Escape') { e.stopPropagation(); setSearching(false) } } }),
-          h(IconButton, { name: 'close', label: t('action.closeSearch'), onClick: () => setSearching(false) })),
-        waiting && h('p', { className: 'sw-message', role: 'status' }, t('search.waiting')),
-        !waiting && resultForQuery.issue && trimmedQuery && h('p', { className: 'sw-message' }, t('search.failed', { reason: reasonText(resultForQuery.issue) })),
-        !waiting && !resultForQuery.issue && !candidates.size && h('p', { className: 'sw-message' },
-          query.trim() ? t('search.empty') : t('search.emptyHint')),
-        candidates.size > 0 && h('ul', { className: 'sw-results' }, [...candidates.values()].map(row =>
-          h('li', { key: row.id }, h('button', { type: 'button', onClick: () => add(row), disabled: watched.has(row.id) },
-            h('span', null, row.name || row.id), h('small', null, watched.has(row.id) ? t('search.added') : row.id), icon('plus')))))),
-      issues.length > 0 && h('div', {
-        className: 'sw-alert', role: 'status',
-        title: issues.map(issue => issue.detail).filter(Boolean).join('\n') || undefined,
-      },
-        issues.map(issue => sourceName(issue.provider) + ' · ' + reasonText(issue.code)).join(' · ')),
-      rows.length > 0 ? h(React.Fragment, null,
-        h('div', { className: 'sw-columns' }, h('label', null, h('span', { className: 'sw-sr' }, t('sort.label')),
-          h('select', { value: sort, onChange: e => setSort(e.target.value) },
-            h('option', { value: 'manual' }, t('sort.manual')), h('option', { value: 'rise' }, t('sort.rise')), h('option', { value: 'fall' }, t('sort.fall')))),
-        h('span', null, t('columns.price')), h('span', null, t('columns.change'))),
-        h('ul', { className: 'sw-list', 'aria-label': t('list.label') }, rows.map(row => h(QuoteRow, {
-          key: row.id, row, quote: cached[row.id], status: quoteStatus(row, cached[row.id], live[row.id], lastChecked ?? Date.now(), prefs.settings.interval),
-          position: position.get(row.id), length: rows.length, pinned: row.id === prefs.pinned,
-          onTicker: prefs.ticker.includes(row.id),
-          reveal: tab.visible && tab.navigation?.params?.symbol === row.id ? tab.navigation.revision : undefined,
-          store,
-        }))),
-        h('div', { className: 'sw-foot' }, loading ? t('foot.loading') : t('foot.count', { count: rows.length })))
-        : h('div', { className: 'sw-empty' },
-          h('span', { className: 'sw-empty-icon' }, icon('chart')),
-          h('h3', null, t('empty.title')),
-          h('p', null, t('empty.body')),
-          h('div', { className: 'sw-seeds' }, SEEDS.map(row => h('button', {
-            key: row.id, className: 'sw-pick', type: 'button', onClick: () => add(row),
-          }, h('span', null, row.name), icon('plus'))))))
+      showSettings
+        ? h(SettingsView, { prefs, cached, stats, store, onDone: () => setShowSettings(false) })
+        : h(React.Fragment, null,
+          searching && h('div', { className: 'sw-card' },
+            h('form', { className: 'sw-search', role: 'search', onSubmit: e => { e.preventDefault(); const first = [...candidates.values()].find(row => !watched.has(row.id)); if (first) add(first) } },
+              icon('search'),
+              h('input', { autoComplete: 'off', maxLength: 48, placeholder: t('search.placeholder'), 'aria-label': t('search.label'), value: query, ref: queryRef,
+                onChange: e => setQuery(e.target.value),
+                onKeyDown: e => { if (e.key === 'Escape') { e.stopPropagation(); setSearching(false) } } }),
+              h(IconButton, { name: 'close', label: t('action.closeSearch'), onClick: () => setSearching(false) })),
+            waiting && h('p', { className: 'sw-message', role: 'status' }, t('search.waiting')),
+            !waiting && resultForQuery.issue && trimmedQuery && h('p', { className: 'sw-message' }, t('search.failed', { reason: reasonText(resultForQuery.issue) })),
+            !waiting && !resultForQuery.issue && !candidates.size && h('p', { className: 'sw-message' },
+              query.trim() ? t('search.empty') : t('search.emptyHint')),
+            candidates.size > 0 && h('ul', { className: 'sw-results' }, [...candidates.values()].map(row =>
+              h('li', { key: row.id }, h('button', { type: 'button', onClick: () => add(row), disabled: watched.has(row.id) },
+                h('span', null, row.name || row.id), h('small', null, watched.has(row.id) ? t('search.added') : row.id), icon('plus')))))),
+          issues.length > 0 && h('div', {
+            className: 'sw-alert', role: 'status',
+            title: issues.map(issue => issue.detail).filter(Boolean).join('\n') || undefined,
+          },
+            issues.map(issue => sourceName(issue.provider) + ' · ' + reasonText(issue.code)).join(' · ')),
+          rows.length > 0 ? h(React.Fragment, null,
+            h('div', { className: 'sw-columns' }, h('label', null, h('span', { className: 'sw-sr' }, t('sort.label')),
+              h('select', { value: sort, onChange: e => setSort(e.target.value) },
+                h('option', { value: 'manual' }, t('sort.manual')), h('option', { value: 'rise' }, t('sort.rise')), h('option', { value: 'fall' }, t('sort.fall')))),
+            h('span', null, t('columns.price')), h('span', null, t('columns.change'))),
+            h('ul', { className: 'sw-list', 'aria-label': t('list.label') }, rows.map(row => h(QuoteRow, {
+              key: row.id, row, quote: cached[row.id], status: quoteStatus(row, cached[row.id], live[row.id], lastChecked ?? Date.now(), prefs.settings.interval),
+              position: position.get(row.id), length: rows.length, pinned: row.id === prefs.pinned,
+              onTicker: prefs.ticker.includes(row.id),
+              reveal: tab.visible && tab.navigation?.params?.symbol === row.id ? tab.navigation.revision : undefined,
+              store, localeVersion,
+            }))),
+            h('div', { className: 'sw-foot' }, loading ? t('foot.loading') : t('foot.count', { count: rows.length })))
+            : h('div', { className: 'sw-empty' },
+              h('span', { className: 'sw-empty-icon' }, icon('chart')),
+              h('h3', null, t('empty.title')),
+              h('p', null, t('empty.body')),
+              h('div', { className: 'sw-seeds' }, SEEDS.map(row => h('button', {
+                key: row.id, className: 'sw-pick', type: 'button', onClick: () => add(row),
+              }, h('span', null, row.name), icon('plus')))))))
   }
 }

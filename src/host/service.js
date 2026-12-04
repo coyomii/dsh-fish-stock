@@ -1,5 +1,5 @@
 import { LIMITS, MAX_SYMBOLS, symbol } from '../shared/model.js'
-import { createProviders, FeedError } from './providers.js'
+import { createProviders, FEED_NAMES, FeedError, MARKET_FEEDS } from './providers.js'
 
 function cachePut(cache, key, value, max) {
   cache.delete(key)
@@ -13,10 +13,10 @@ function quoteIsNewer(previous, candidate) {
   return candidate.fetchedAt >= previous.fetchedAt
 }
 
-export function createQuoteService({ feeds = createProviders(), now = Date.now, limits = LIMITS } = {}) {
+export function createQuoteService({ feeds = createProviders(), now = Date.now, limits = LIMITS, logger } = {}) {
   const { batchSize, minFetchAge, cacheLimit, searchCacheSize } = limits
   const lifetime = new AbortController()
-  const groups = new Map(['sina', 'tencent'].map(name => [name, {
+  const groups = new Map(FEED_NAMES.map(name => [name, {
     cache: new Map(), attempted: new Map(), tail: Promise.resolve(),
     nextRequest: 0, failures: 0, error: null,
   }]))
@@ -24,7 +24,15 @@ export function createQuoteService({ feeds = createProviders(), now = Date.now, 
   const searching = new Map()
 
   async function fetchBatch(name, state, batch) {
-    const fetched = await feeds.quotes(name, batch, lifetime.signal)
+    const started = now()
+    let fetched
+    try {
+      fetched = await feeds.quotes(name, batch, lifetime.signal)
+    } catch (error) {
+      logger?.warn?.(`[stock-watch] ${name} failed code=${error instanceof FeedError ? error.code : 'network'} batch=${batch.length} ms=${now() - started}`)
+      throw error
+    }
+    logger?.debug?.(`[stock-watch] ${name} rows=${fetched.length} batch=${batch.length} ms=${now() - started}`)
     const byId = new Map(fetched.map(item => [item.id, item]))
     for (const tick of batch) {
       const row = byId.get(tick.id)
@@ -80,10 +88,13 @@ export function createQuoteService({ feeds = createProviders(), now = Date.now, 
         if (!tick) throw new Error('Invalid symbol')
         ticks.set(tick.id, tick)
       }
-      const cn = []
-      const hk = []
-      for (const tick of ticks.values()) (tick.market === 'HK' ? hk : cn).push(tick)
-      const results = await Promise.all([getMarket('sina', cn, signal), getMarket('tencent', hk, signal)])
+      const buckets = new Map()
+      for (const tick of ticks.values()) {
+        const feed = MARKET_FEEDS[tick.market]
+        if (!buckets.has(feed)) buckets.set(feed, [])
+        buckets.get(feed).push(tick)
+      }
+      const results = await Promise.all([...buckets].map(([feed, batch]) => getMarket(feed, batch, signal)))
       return {
         rows: results.flatMap(item => item.rows),
         issues: results.flatMap(item => item.issue ? [item.issue] : []),

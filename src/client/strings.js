@@ -106,6 +106,22 @@ const zh = {
 
   'error.save': '保存失败，自选列表未更改。',
   'error.limit': '自选已达到 {count} 只。',
+
+  'settings.title': '行情设置',
+  'settings.done': '完成',
+  'settings.data': '自选数据',
+  'settings.export': '复制自选（JSON）',
+  'settings.copied': '已复制',
+  'settings.import': '从 JSON 导入',
+  'settings.importPlaceholder': '粘贴导出的 JSON，或只有代码的列表（SH.600519、HK.00700）',
+  'settings.importRun': '导入',
+  'settings.importResult': '新增 {added} 只，跳过 {skipped} 项',
+  'settings.importInvalid': '无法识别的 JSON 或代码列表。',
+  'settings.importEmpty': '没有可导入的新标的。',
+  'settings.exportFallback': '无法写入剪贴板，内容已放到下面文本框。',
+  'settings.disclaimer': '行情仅供个人参考，不构成投资建议。',
+  'settings.stats': '本机统计',
+  'settings.statsValue': '打开 {opened} 次 · 刷新 {refreshes} 次 · 失败 {failures} 次',
 }
 
 const en = {
@@ -209,10 +225,48 @@ const en = {
 
   'error.save': 'Could not save; the watchlist is unchanged.',
   'error.limit': 'The watchlist already holds {count} stocks.',
+
+  'settings.title': 'Quote settings',
+  'settings.done': 'Done',
+  'settings.data': 'Watchlist data',
+  'settings.export': 'Copy watchlist JSON',
+  'settings.copied': 'Copied',
+  'settings.import': 'Import JSON',
+  'settings.importPlaceholder': 'Paste the exported JSON, or a list of codes (SH.600519, HK.00700)',
+  'settings.importRun': 'Import',
+  'settings.importResult': 'Added {added}, skipped {skipped}',
+  'settings.importInvalid': 'Unrecognized JSON or code list.',
+  'settings.importEmpty': 'Nothing new to import.',
+  'settings.exportFallback': 'Could not write the clipboard; the text is in the box below.',
+  'settings.disclaimer': 'Quotes are for personal reference only and are not investment advice.',
+  'settings.stats': 'This client',
+  'settings.statsValue': 'Opened {opened} · refreshed {refreshes} · failed {failures}',
 }
 
 const DICTS = { zh, en }
 let dictionary = zh
+let version = 0
+const listeners = new Set()
+
+function notify() {
+  version += 1
+  for (const listener of [...listeners]) {
+    try { listener() } catch { /* a broken subscriber must not block the rest */ }
+  }
+}
+
+/**
+ * Locale revision store: components subscribe through
+ * `React.useSyncExternalStore(strings.subscribe, strings.version)` so a
+ * language switch repaints without re-registering the plugin.
+ */
+export const strings = {
+  subscribe(listener) {
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  },
+  version: () => version,
+}
 
 /** Translate one key; `{name}` placeholders come from `vars`. */
 export function t(key, vars) {
@@ -233,7 +287,10 @@ function localeId(ctx) {
 }
 
 function apply(ctx) {
-  dictionary = localeId(ctx).toLowerCase().startsWith('zh') ? zh : en
+  const next = localeId(ctx).toLowerCase().startsWith('zh') ? zh : en
+  if (next === dictionary) return
+  dictionary = next
+  notify()
 }
 
 /** Install the current locale and follow changes. Returns its disposer. */

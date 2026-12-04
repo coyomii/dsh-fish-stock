@@ -7,6 +7,12 @@ const ENDPOINTS = {
 }
 const MAX_BYTES = 512 * 1024
 
+/** Market to upstream feed; adding a market is one entry here plus its parser. */
+export const MARKET_FEEDS = { SH: 'sina', SZ: 'sina', BJ: 'sina', HK: 'tencent' }
+
+/** Feed names in a stable order, derived from the market map. */
+export const FEED_NAMES = [...new Set(Object.values(MARKET_FEEDS))]
+
 export class FeedError extends Error {
   constructor(code, retryAfter = 0) {
     super(code)

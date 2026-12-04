@@ -73,13 +73,19 @@ export function apply(ctx) {
     clearTimeout(timer)
     store.setLoading(true)
     pending = api('quotes', ids).then(result => {
-      if (!disposed) store.accept(result)
+      if (!disposed) {
+        store.noteRefresh(true)
+        store.accept(result)
+      }
     }).catch(error => {
       // Keep the code visible: a collapsed "temporarily unavailable" hides every
       // real cause (missing endpoint, denied access, bad arguments).
       const code = typeof error?.code === 'string' && error.code ? error.code : 'unavailable'
       console.warn('[stock-watch] quote channel failed:', code, error?.message)
-      if (!disposed) store.failed({ code, message: error?.message })
+      if (!disposed) {
+        store.noteRefresh(false)
+        store.failed({ code, message: error?.message })
+      }
     }).finally(() => {
       pending = null
       if (currentIds().some(id => !ids.includes(id))) void run()
@@ -90,6 +96,7 @@ export function apply(ctx) {
 
   function watchPanel() {
     panels += 1
+    if (panels === 1) store.noteOpen()
     void run()
     return () => { panels -= 1; schedule() }
   }

@@ -21,7 +21,7 @@ export const Config = z.object({
 
 export function apply(ctx, config) {
   ctx.effect(() => {
-    const service = createQuoteService({ limits: limitsOf(config) })
+    const service = createQuoteService({ limits: limitsOf(config), logger: ctx.logger })
     // The Gateway validates the service identity even with a strict descriptor.
     Object.defineProperty(service, 'typertRemote', {
       value: Object.freeze({ service, serviceKey: SERVICE, namespace: SERVICE }),
