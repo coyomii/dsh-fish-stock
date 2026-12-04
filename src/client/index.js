@@ -2,7 +2,9 @@ import React from 'react'
 import { remote } from '../shared/remote.js'
 import { marketWindow } from '../host/market-clock.js'
 import { createPanel, icon } from './panel.js'
-import { createStore } from './state.js'
+import { createStore, PREFS } from './state.js'
+import { createTicker } from './ticker.js'
+import { quoteSymbols } from './ticker-layout.js'
 
 export const inject = ['slots', 'sidebarRightTabs', 'sidebarRight', 'remote']
 
@@ -22,10 +24,11 @@ export function apply(ctx) {
   let namespace
   let timer
   let pending
-  let active = 0
+  let panels = 0
+  let tickers = 0
   let disposed = false
   const lifetime = new AbortController()
-  const preferencesKey = 'dsh-stock-watch/preferences-v1'
+  const currentIds = () => quoteSymbols(store.get().prefs, panels > 0, tickers > 0)
 
   ctx.effect(() => {
     mounted = ctx.remote.$mount(remote)
@@ -54,16 +57,17 @@ export function apply(ctx) {
   function schedule() {
     clearTimeout(timer)
     const { prefs } = store.get()
-    if (disposed || !active || document.hidden || !prefs.rows.length) return
+    const ids = currentIds()
+    if (disposed || document.hidden || !ids.length) return
     const now = Date.now()
-    const marketOpen = prefs.rows.some(row => marketWindow(row.market, now) === 'scheduled')
+    const marketOpen = ids.some(id => marketWindow(id.slice(0, 2), now) === 'scheduled')
     timer = setTimeout(() => void run(), marketOpen ? prefs.settings.interval * 1000 : 120_000)
   }
 
   function run() {
-    if (disposed || !active || document.hidden) return Promise.resolve()
+    if (disposed || document.hidden) return Promise.resolve()
     if (pending) return pending
-    const ids = store.get().prefs.rows.map(row => row.id)
+    const ids = currentIds()
     if (!ids.length) return Promise.resolve()
     clearTimeout(timer)
     store.setLoading(true)
@@ -74,16 +78,22 @@ export function apply(ctx) {
       if (!disposed) store.failed()
     }).finally(() => {
       pending = null
-      if (store.get().prefs.rows.some(row => !ids.includes(row.id))) void run()
+      if (currentIds().some(id => !ids.includes(id))) void run()
       else schedule()
     })
     return pending
   }
 
   function watchPanel() {
-    active += 1
+    panels += 1
     void run()
-    return () => { active -= 1; if (!active) clearTimeout(timer) }
+    return () => { panels -= 1; schedule() }
+  }
+
+  function watchTicker() {
+    tickers += 1
+    void run()
+    return () => { tickers -= 1; schedule() }
   }
 
   ctx.effect(() => {
@@ -91,12 +101,16 @@ export function apply(ctx) {
       if (document.hidden) clearTimeout(timer)
       else void run()
     }
-    const onStorage = event => { if (event.key === preferencesKey) { store.resync(); void run() } }
+    const onStorage = event => { if (event.key === PREFS) store.resync() }
     let prefs = store.get().prefs
     const unsubscribe = store.subscribe(() => {
       const next = store.get().prefs
-      if (prefs.settings.interval !== next.settings.interval) schedule()
+      if (prefs === next) return
+      const previousIds = quoteSymbols(prefs, panels > 0, tickers > 0)
+      const added = quoteSymbols(next, panels > 0, tickers > 0).some(id => !previousIds.includes(id))
       prefs = next
+      if (added) queueMicrotask(() => void run())
+      else schedule()
     })
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('storage', onStorage)
@@ -108,6 +122,10 @@ export function apply(ctx) {
   }, 'stock-watch: visibility')
 
   const Panel = createPanel({ store, api, refresh: run, watchPanel })
+  const Ticker = createTicker({
+    store, session: ctx.sidebarRight.mounted, watchTicker,
+    openStock: id => ctx.sidebarRight.openTab(KIND, { params: { symbol: id } }),
+  })
   function FooterAction() {
     const [openError, setOpenError] = React.useState(false)
     return h(React.Fragment, null,
@@ -129,6 +147,8 @@ export function apply(ctx) {
   }), 'stock-watch: native tab')
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () =>
     ctx.slots.register({ name: 'sidebar.right.pane.tab', key: TAB }, Panel)), 'stock-watch: tab body')
+  ctx.effect(() => ctx.slots.inject('shell.overlay', () =>
+    ctx.slots.register({ name: 'shell.overlay', id: KIND }, Ticker)), 'stock-watch: conversation ticker')
   ctx.effect(() => ctx.slots.inject('sidebar.footer.action', () =>
     ctx.slots.register({ name: 'sidebar.footer.action', id: KIND, order: 40 }, FooterAction)), 'stock-watch: footer entry')
 }

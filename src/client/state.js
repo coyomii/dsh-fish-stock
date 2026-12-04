@@ -1,6 +1,6 @@
 import { cleanName, DEFAULT_SETTINGS, MAX_SYMBOLS, settings, symbol } from '../shared/model.js'
 
-const PREFS = 'dsh-stock-watch/preferences-v1'
+export const PREFS = 'dsh-stock-watch/preferences-v1'
 const CACHE = 'dsh-stock-watch/quotes-v1'
 
 function read(storage, key) {
@@ -17,6 +17,7 @@ function cleanPrefs(value) {
   return {
     rows: [...rows.values()],
     pinned: rows.has(value?.pinned) ? value.pinned : null,
+    ticker: Array.isArray(value?.ticker) ? [...new Set(value.ticker)].filter(id => rows.has(id)) : [],
     settings: settings(value?.settings ?? DEFAULT_SETTINGS),
   }
 }
@@ -75,7 +76,10 @@ export function createStore(storage) {
     remove(id) {
       const { prefs } = state
       const rows = prefs.rows.filter(row => row.id !== id)
-      if (!save({ ...prefs, rows, pinned: prefs.pinned === id ? null : prefs.pinned })) return false
+      if (!save({
+        ...prefs, rows, pinned: prefs.pinned === id ? null : prefs.pinned,
+        ticker: prefs.ticker.filter(tick => tick !== id),
+      })) return false
       const cached = activeCache(rows, {})
       const live = { ...state.live }
       delete live[id]
@@ -86,6 +90,22 @@ export function createStore(storage) {
     pin(id) {
       const { prefs } = state
       if (prefs.rows.some(row => row.id === id)) save({ ...prefs, pinned: prefs.pinned === id ? null : id })
+    },
+    toggleTicker(id) {
+      const { prefs } = state
+      if (!prefs.rows.some(row => row.id === id)) return
+      const ticker = prefs.ticker.includes(id) ? prefs.ticker.filter(tick => tick !== id) : [...prefs.ticker, id]
+      save({ ...prefs, ticker })
+    },
+    moveTicker(id, offset) {
+      const { prefs } = state
+      const ticker = [...prefs.ticker]
+      const index = ticker.indexOf(id)
+      const target = index + offset
+      if (index < 0 || target < 0 || target >= ticker.length) return
+      ticker.splice(index, 1)
+      ticker.splice(target, 0, id)
+      save({ ...prefs, ticker })
     },
     move(id, offset) {
       const { prefs } = state

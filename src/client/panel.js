@@ -8,7 +8,7 @@ const dateTime = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
 })
-const fullTime = ms => Number.isFinite(ms) ? dateTime.format(new Date(ms)) : '未知'
+export const fullTime = ms => Number.isFinite(ms) ? dateTime.format(new Date(ms)) : '未知'
 const currency = id => id.startsWith('HK.') ? 'HKD' : 'CNY'
 const priceText = value => displayValue(value, { decimals: Number.isFinite(value) && Math.round(value * 100) !== value * 100 && Math.abs(value * 100 - Math.round(value * 100)) > 1e-6 ? 3 : 2 })
 const icons = {
@@ -39,7 +39,7 @@ const reasons = {
   unavailable: '暂时不可用', http: '暂时不可用', busy: '查询繁忙',
 }
 
-function quoteStatus(row, quote, state, changedAt, interval) {
+export function quoteStatus(row, quote, state, changedAt, interval) {
   if (state === 'halted') return '停牌'
   if (state === 'provider-error') return quote ? '缓存' : '源异常'
   if (state === 'no-quote') return quote ? '缓存' : '暂无成交'
@@ -55,11 +55,18 @@ function quoteStatus(row, quote, state, changedAt, interval) {
 
 function Label({ children }) { return h('span', { className: 'sw-tag' }, children) }
 
-function QuoteRow({ row, quote, status, position, length, pinned, store }) {
+function QuoteRow({ row, quote, status, position, length, pinned, onTicker, reveal, store }) {
   const [confirm, setConfirm] = React.useState(false)
   const [expanded, setExpanded] = React.useState(false)
+  const trigger = React.useRef(null)
+  React.useEffect(() => {
+    if (reveal === undefined) return
+    setExpanded(true)
+    trigger.current?.scrollIntoView({ block: 'nearest' })
+    trigger.current?.focus({ preventScroll: true })
+  }, [reveal])
   return h('li', { className: 'sw-row', 'data-symbol': row.id },
-    h('button', { className: 'sw-quote', type: 'button', 'aria-expanded': expanded, onClick: () => setExpanded(!expanded) },
+    h('button', { className: 'sw-quote', ref: trigger, type: 'button', 'aria-expanded': expanded, onClick: () => setExpanded(!expanded) },
       h('span', { className: 'sw-identity' },
         h('span', { className: 'sw-name' }, quote?.name || row.name || row.id),
         h('span', { className: 'sw-code' }, row.market + ' ' + row.code,
@@ -80,10 +87,26 @@ function QuoteRow({ row, quote, status, position, length, pinned, store }) {
           h('button', { type: 'button', className: 'sw-text', onClick: () => setConfirm(false) }, '取消'),
           h('button', { type: 'button', className: 'sw-text sw-danger', onClick: () => store.remove(row.id) }, '移除'))
         : h('div', { className: 'sw-row-tools' },
+          h('button', { type: 'button', className: 'sw-text sw-fix-ticker', 'aria-pressed': onTicker, onClick: () => store.toggleTicker(row.id) },
+            onTicker ? '取消固定行情' : '固定到对话栏'),
           h(IconButton, { name: 'pin', active: pinned, label: pinned ? '取消置顶' : '置顶', onClick: () => store.pin(row.id), 'aria-pressed': pinned }),
           h(IconButton, { name: 'up', label: '上移', disabled: position <= 0, onClick: () => store.move(row.id, -1) }),
           h(IconButton, { name: 'down', label: '下移', disabled: position >= length - 1, onClick: () => store.move(row.id, 1) }),
           h('button', { className: 'sw-text sw-danger', type: 'button', onClick: () => setConfirm(true) }, '移除'))))
+}
+
+function TickerSettings({ prefs, cached, store }) {
+  const rows = new Map(prefs.rows.map(row => [row.id, row]))
+  return h('div', { className: 'sw-ticker-settings' },
+    h('h3', null, '对话栏固定行情'),
+    prefs.ticker.length ? h('ol', null, prefs.ticker.map((id, index) => {
+      const name = cached[id]?.name || rows.get(id)?.name || id
+      return h('li', { key: id },
+        h('span', null, name),
+        h(IconButton, { name: 'up', label: '上移 ' + name, disabled: index === 0, onClick: () => store.moveTicker(id, -1) }),
+        h(IconButton, { name: 'down', label: '下移 ' + name, disabled: index === prefs.ticker.length - 1, onClick: () => store.moveTicker(id, 1) }),
+        h(IconButton, { name: 'close', label: '取消固定 ' + name, onClick: () => store.toggleTicker(id) }))
+    })) : h('p', null, '展开一只自选股，点「固定到对话栏」。'))
 }
 
 export function createPanel({ store, api, refresh, watchPanel }) {
@@ -168,6 +191,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
           INTERVALS.map(value => h('option', { key: value, value }, value + ' 秒')))),
         h('label', null, '上涨颜色', h('select', { value: prefs.settings.upColor, onChange: e => store.configure({ upColor: e.target.value }) },
           h('option', { value: 'red' }, '红涨绿跌'), h('option', { value: 'green' }, '绿涨红跌'))),
+        h(TickerSettings, { prefs, cached, store }),
         h('p', null, '行情来自新浪财经和腾讯财经。报价时间以数据源为准。')),
       searching && h('div', { className: 'sw-card' },
         h('form', { className: 'sw-search', role: 'search', onSubmit: e => { e.preventDefault(); const first = [...candidates.values()].find(row => !watched.has(row.id)); if (first) add(first) } },
@@ -192,7 +216,10 @@ export function createPanel({ store, api, refresh, watchPanel }) {
         h('span', null, '最新价'), h('span', null, '涨跌幅')),
         h('ul', { className: 'sw-list', 'aria-label': '股票列表' }, rows.map(row => h(QuoteRow, {
           key: row.id, row, quote: cached[row.id], status: quoteStatus(row, cached[row.id], live[row.id], lastChecked ?? Date.now(), prefs.settings.interval),
-          position: position.get(row.id), length: rows.length, pinned: row.id === prefs.pinned, store,
+          position: position.get(row.id), length: rows.length, pinned: row.id === prefs.pinned,
+          onTicker: prefs.ticker.includes(row.id),
+          reveal: tab.visible && tab.navigation?.params?.symbol === row.id ? tab.navigation.revision : undefined,
+          store,
         }))),
         h('div', { className: 'sw-foot' }, loading ? '正在更新行情…' : rows.length + ' 只自选 · 行情时间为北京时间'))
         : h('div', { className: 'sw-empty' },

@@ -4,7 +4,8 @@ import { displayPct, moves, symbol } from '../src/shared/model.js'
 import { createProviders, FeedError, parseSina, parseTencent } from '../src/host/providers.js'
 import { marketWindow } from '../src/host/market-clock.js'
 import { createQuoteService } from '../src/host/service.js'
-import { createStore } from '../src/client/state.js'
+import { createStore, PREFS } from '../src/client/state.js'
+import { quoteSymbols, visibleTickerCount } from '../src/client/ticker-layout.js'
 
 const time = Date.parse('2026-12-04T10:27:11+08:00')
 const beijing = '2026-12-04T'
@@ -176,4 +177,43 @@ test('keeps watchlist order, pin and quotes after reload and surfaces failed wri
   assert.equal(reloaded.remove(hk.id), true)
   reloaded = createStore(disk)
   assert.equal(reloaded.get().prefs.pinned, null)
+})
+
+test('ticker preferences upgrade the old watchlist, preserve order and prune deletions', () => {
+  const values = new Map([[PREFS, JSON.stringify({ rows: [item, hk], pinned: hk.id })]])
+  const disk = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) }
+  const store = createStore(disk)
+  assert.deepEqual(store.get().prefs.ticker, [])
+  store.toggleTicker(item.id)
+  store.toggleTicker(hk.id)
+  store.toggleTicker('SH.000001')
+  store.moveTicker(hk.id, -1)
+  store.moveTicker(hk.id, -1)
+  store.moveTicker(item.id, 1)
+  const reloaded = createStore(disk)
+  assert.deepEqual(reloaded.get().prefs.ticker, [hk.id, item.id])
+  assert.equal(reloaded.get().prefs.pinned, hk.id)
+  reloaded.toggleTicker(item.id)
+  assert.deepEqual(reloaded.get().prefs.ticker, [hk.id])
+  reloaded.remove(hk.id)
+  assert.deepEqual(reloaded.get().prefs.ticker, [])
+  assert.equal(reloaded.get().prefs.pinned, null)
+})
+
+test('quote demand narrows to fixed symbols when the side panel is hidden', () => {
+  const prefs = { rows: [item, hk], ticker: [hk.id] }
+  assert.deepEqual(quoteSymbols(prefs, true, true), [item.id, hk.id])
+  assert.deepEqual(quoteSymbols(prefs, true, false), [item.id, hk.id])
+  assert.deepEqual(quoteSymbols(prefs, false, true), [hk.id])
+  assert.deepEqual(quoteSymbols(prefs, false, false), [])
+})
+
+test('the header reserves room for an overflow button and shows at most three quotes', () => {
+  assert.equal(visibleTickerCount(3, 342), 3)
+  assert.equal(visibleTickerCount(3, 341), 2)
+  assert.equal(visibleTickerCount(4, 387), 2)
+  assert.equal(visibleTickerCount(4, 394), 3)
+  assert.equal(visibleTickerCount(8, 900), 3)
+  assert.equal(visibleTickerCount(3, 65), 0)
+  assert.equal(visibleTickerCount(0, 350), 0)
 })

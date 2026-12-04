@@ -6,7 +6,7 @@ await build({
   platform: 'browser',
   format: 'cjs',
   bundle: true,
-  external: ['react'],
+  external: ['react', 'react-dom'],
   minify: true,
   legalComments: 'inline',
   loader: { '.css': 'text' },

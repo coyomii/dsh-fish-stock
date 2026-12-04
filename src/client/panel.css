@@ -120,3 +120,10 @@
   .sw-columns, .sw-quote { grid-template-columns: minmax(0, 1fr) 49px 47px; }
   .sw-seeds { grid-template-columns: 1fr; }
 }
+.sw-row-tools .sw-fix-ticker { margin-inline-end: auto; }
+.sw-fix-ticker[aria-pressed="true"] { color: var(--sw-accent); }
+.sw-ticker-settings { border-top: 1px solid var(--sw-line); margin: 5px 4px; padding-top: 7px; }
+.sw-ticker-settings h3 { font-size: 12px; font-weight: 650; }
+.sw-ticker-settings ol { margin: 4px 0; padding: 0; list-style: none; }
+.sw-ticker-settings li { display: flex; align-items: center; gap: 3px; }
+.sw-ticker-settings li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

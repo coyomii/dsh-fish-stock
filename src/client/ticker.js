@@ -1,0 +1,137 @@
+import React from 'react'
+import { createPortal } from 'react-dom'
+import { direction, displayPct } from '../shared/model.js'
+import { fullTime, quoteStatus } from './panel.js'
+import { CHIP_WIDTH, MORE_WIDTH, GAP, visibleTickerCount } from './ticker-layout.js'
+import stylesheet from './ticker.css'
+
+const h = React.createElement
+const LEADING = '[data-conversation-header-leading]'
+const TICKER = '[data-stock-watch-ticker]'
+
+function locateTicker(header) {
+  const tabRow = header?.querySelector('[data-conversation-tabs]')?.parentElement
+  if (tabRow) {
+    const rect = tabRow.getBoundingClientRect()
+    const controls = [...tabRow.children].filter(child => !child.matches(TICKER))
+    const edge = Math.max(rect.left, ...controls
+      .map(child => child.getBoundingClientRect()).filter(box => box.top < rect.top + 25).map(box => box.right))
+    const width = Math.floor(rect.right - edge - 14)
+    if (width >= MORE_WIDTH) return { target: tabRow, width, inline: false }
+  }
+  // A new conversation has no view tabs. Use the available title row there.
+  const title = header?.querySelector('[data-conversation-header-corner]')?.parentElement
+  return title ? { target: title, width: Math.min(232, Math.floor(title.clientWidth * .55)), inline: true } : null
+}
+
+function useTickerLayout(sessionId, enabled) {
+  const [layout, setLayout] = React.useState(null)
+  React.useLayoutEffect(() => {
+    if (!sessionId || !enabled) {
+      setLayout(null)
+      return
+    }
+    let header
+    let frame
+    const observed = new Set()
+    const resize = new ResizeObserver(queue)
+    function measure() {
+      const leading = Array.from(document.querySelectorAll(LEADING)).find(node => node.closest('header')?.getClientRects().length)
+      header = leading?.closest('header')
+      const next = locateTicker(header)
+      const targets = new Set([header, next?.target, ...Array.from(next?.target.children ?? []).filter(child => !child.matches(TICKER))].filter(Boolean))
+      for (const node of observed) if (!targets.has(node)) { resize.unobserve(node); observed.delete(node) }
+      for (const node of targets) if (!observed.has(node)) { resize.observe(node); observed.add(node) }
+      setLayout(old => old?.target === next?.target && old?.width === next?.width && old?.inline === next?.inline ? old : next)
+    }
+    function queue() {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(measure)
+    }
+    const changes = new MutationObserver(records => {
+      if (!header?.isConnected || records.some(({ target }) =>
+        header.contains(target) && !target.closest?.(TICKER))) queue()
+    })
+    changes.observe(document.body, { childList: true, subtree: true })
+    measure()
+    return () => { changes.disconnect(); resize.disconnect(); cancelAnimationFrame(frame) }
+  }, [sessionId, enabled])
+  return layout
+}
+
+function TickerStrip({ layout, state, rows, openStock }) {
+  const [expanded, setExpanded] = React.useState(false)
+  const root = React.useRef(null)
+  const trigger = React.useRef(null)
+  const { cached, live, prefs, issues } = state
+  const count = visibleTickerCount(rows.length, layout.width)
+  const visible = rows.slice(0, count)
+  const overflow = rows.slice(count)
+  const menuId = React.useId()
+
+  React.useEffect(() => {
+    if (!expanded) return
+    const outside = event => { if (!root.current?.contains(event.target)) setExpanded(false) }
+    const escape = event => {
+      if (event.key !== 'Escape') return
+      if (root.current?.contains(document.activeElement)) {
+        event.stopPropagation()
+        trigger.current?.focus()
+      }
+      setExpanded(false)
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape, true)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', escape, true)
+    }
+  }, [expanded])
+  React.useEffect(() => { if (!overflow.length) setExpanded(false) }, [overflow.length])
+
+  function stock(row) {
+    const quote = cached[row.id]
+    const name = quote?.name || row.name || row.id
+    const pct = displayPct(quote?.changePct)
+    const hostDown = issues.some(issue => issue.provider === 'host')
+    const status = quoteStatus(row, quote, hostDown ? 'provider-error' : live[row.id], Date.now(), prefs.settings.interval)
+    const old = status === '缓存' || status === '报价未更新'
+    const label = [name, pct, status, quote?.quoteAt != null ? '行情时间 ' + fullTime(quote.quoteAt) : null].filter(Boolean).join('，')
+    return h('button', {
+      key: row.id, type: 'button', className: 'sw-ticker-stock', 'data-ticker-symbol': row.id,
+      title: label, 'aria-label': label,
+      onClick: () => { setExpanded(false); openStock(row.id) },
+    },
+    h('span', { className: 'sw-ticker-name' }, name),
+    old && h('span', { className: 'sw-ticker-cache' }, '缓存'),
+    h('span', { className: 'sw-ticker-pct', 'data-side': direction(quote?.changePct) }, pct))
+  }
+  return h('div', {
+    className: 'sw-ticker', 'data-stock-watch-ticker': '', 'data-inline': layout.inline || undefined,
+    'data-up-color': prefs.settings.upColor, role: 'group', 'aria-label': '固定行情', ref: root,
+    style: { '--sw-chip-width': CHIP_WIDTH + 'px', '--sw-more-width': MORE_WIDTH + 'px', '--sw-chip-gap': GAP + 'px' },
+  }, h('style', null, stylesheet), visible.map(stock),
+  overflow.length > 0 && h('button', {
+    type: 'button', className: 'sw-ticker-more', ref: trigger, 'aria-controls': expanded ? menuId : undefined,
+    'aria-expanded': expanded, 'aria-label': '另外 ' + overflow.length + ' 只固定股票',
+    onClick: () => setExpanded(!expanded),
+  }, '+' + overflow.length),
+  expanded && overflow.length > 0 && h('div', { className: 'sw-ticker-popup', id: menuId }, overflow.map(stock)))
+}
+
+export function createTicker({ store, openStock, session, watchTicker }) {
+  return function Ticker() {
+    const state = React.useSyncExternalStore(store.subscribe, store.get)
+    const sessionId = React.useSyncExternalStore(session.subscribe, session.getSnapshot)
+    const enabled = state.prefs.ticker.length > 0
+    const layout = useTickerLayout(sessionId, enabled)
+    const watching = Boolean(sessionId && layout && enabled)
+    React.useEffect(() => {
+      if (watching) return watchTicker()
+    }, [watching])
+    if (!watching) return null
+    const byId = new Map(state.prefs.rows.map(row => [row.id, row]))
+    const rows = state.prefs.ticker.map(id => byId.get(id)).filter(Boolean)
+    return createPortal(h(TickerStrip, { layout, state, rows, openStock }), layout.target)
+  }
+}
