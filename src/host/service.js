@@ -1,11 +1,7 @@
-import { MAX_SYMBOLS, symbol } from '../shared/model.js'
+import { LIMITS, MAX_SYMBOLS, symbol } from '../shared/model.js'
 import { createProviders, FeedError } from './providers.js'
 
-const MIN_FETCH_AGE = 4_500
-const BATCH_SIZE = 30
-const CACHE_LIMIT = 600
-
-function cachePut(cache, key, value, max = CACHE_LIMIT) {
+function cachePut(cache, key, value, max) {
   cache.delete(key)
   cache.set(key, value)
   if (cache.size > max) cache.delete(cache.keys().next().value)
@@ -17,7 +13,8 @@ function quoteIsNewer(previous, candidate) {
   return candidate.fetchedAt >= previous.fetchedAt
 }
 
-export function createQuoteService({ feeds = createProviders(), now = Date.now } = {}) {
+export function createQuoteService({ feeds = createProviders(), now = Date.now, limits = LIMITS } = {}) {
+  const { batchSize, minFetchAge, cacheLimit, searchCacheSize } = limits
   const lifetime = new AbortController()
   const groups = new Map(['sina', 'tencent'].map(name => [name, {
     cache: new Map(), attempted: new Map(), tail: Promise.resolve(),
@@ -35,9 +32,9 @@ export function createQuoteService({ feeds = createProviders(), now = Date.now }
       cachePut(state.attempted, tick.id, {
         time: now(),
         state: row?.halted ? 'halted' : row?.last !== null && row?.last !== undefined ? 'ready' : 'no-quote',
-      })
+      }, cacheLimit)
       if (row?.last !== null && row?.last !== undefined && quoteIsNewer(prev, row)) {
-        cachePut(state.cache, tick.id, row)
+        cachePut(state.cache, tick.id, row, cacheLimit)
       }
     }
   }
@@ -48,10 +45,10 @@ export function createQuoteService({ feeds = createProviders(), now = Date.now }
     const job = state.tail.then(async () => {
       signal?.throwIfAborted()
       lifetime.signal.throwIfAborted()
-      const due = ticks.filter(t => now() - (state.attempted.get(t.id)?.time ?? -Infinity) >= MIN_FETCH_AGE)
+      const due = ticks.filter(t => now() - (state.attempted.get(t.id)?.time ?? -Infinity) >= minFetchAge)
       if (due.length && now() >= state.nextRequest) {
         try {
-          for (let i = 0; i < due.length; i += BATCH_SIZE) await fetchBatch(name, state, due.slice(i, i + BATCH_SIZE))
+          for (let i = 0; i < due.length; i += batchSize) await fetchBatch(name, state, due.slice(i, i + batchSize))
           state.error = null
           state.failures = 0
         } catch (error) {
@@ -103,7 +100,7 @@ export function createQuoteService({ feeds = createProviders(), now = Date.now }
         if (searching.size >= 3) return { matches: [], issue: 'busy' }
         const request = feeds.search(key, lifetime.signal).then(matches => {
           const payload = { matches, issue: null }
-          cachePut(searchCache, key, { until: now() + 60_000, payload }, 64)
+          cachePut(searchCache, key, { until: now() + 60_000, payload }, searchCacheSize)
           return payload
         }).catch(error => ({ matches: [], issue: error instanceof FeedError ? error.code : 'network' }))
           .finally(() => searching.delete(key))

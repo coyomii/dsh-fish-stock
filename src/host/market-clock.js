@@ -1,9 +1,7 @@
-const zone = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Shanghai', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-})
+import { shanghaiParts } from '../shared/time.js'
 
 export function marketWindow(market, timestamp) {
-  const parts = Object.fromEntries(zone.formatToParts(timestamp).map(x => [x.type, x.value]))
+  const parts = shanghaiParts(timestamp)
   if (parts.weekday === 'Sat' || parts.weekday === 'Sun') return 'weekend'
   const minute = Number(parts.hour) * 60 + Number(parts.minute)
   const morningEnd = market === 'HK' ? 720 : 690

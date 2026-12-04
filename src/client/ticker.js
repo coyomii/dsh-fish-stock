@@ -1,7 +1,8 @@
 import React from 'react'
 import { createPortal } from 'react-dom'
 import { direction, displayPct } from '../shared/model.js'
-import { fullTime, quoteStatus } from './panel.js'
+import { fullTime, quoteStatus, statusText } from './panel.js'
+import { t } from './strings.js'
 import { CHIP_WIDTH, MORE_WIDTH, GAP, visibleTickerCount } from './ticker-layout.js'
 import stylesheet from './ticker.css'
 
@@ -33,9 +34,16 @@ function useTickerLayout(sessionId, enabled) {
     }
     let header
     let frame
+    let measuredAt = 0
     const observed = new Set()
-    const resize = new ResizeObserver(queue)
-    function measure() {
+    const resize = new ResizeObserver(() => measure(true))
+    function measure(force) {
+      // Chat streaming mutates the DOM continuously; a measurement is a document
+      // query plus layout reads, so resize and header identity changes stay
+      // immediate while generic mutations are throttled.
+      const started = performance.now()
+      if (!force && started - measuredAt < 200) return
+      measuredAt = started
       const leading = Array.from(document.querySelectorAll(LEADING)).find(node => node.closest('header')?.getClientRects().length)
       header = leading?.closest('header')
       const next = locateTicker(header)
@@ -46,14 +54,14 @@ function useTickerLayout(sessionId, enabled) {
     }
     function queue() {
       cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(measure)
+      frame = requestAnimationFrame(() => measure(false))
     }
     const changes = new MutationObserver(records => {
       if (!header?.isConnected || records.some(({ target }) =>
         header.contains(target) && !target.closest?.(TICKER))) queue()
     })
     changes.observe(document.body, { childList: true, subtree: true })
-    measure()
+    measure(true)
     return () => { changes.disconnect(); resize.disconnect(); cancelAnimationFrame(frame) }
   }, [sessionId, enabled])
   return layout
@@ -107,19 +115,20 @@ function TickerMenu({ anchor, name, onClose, onOpen, onUnpin, onRemove }) {
   }, label)
 
   return h('div', {
-    className: 'sw-ticker-menu', role: 'menu', ref: root, 'aria-label': name + ' 快捷操作',
+    className: 'sw-ticker-menu', role: 'menu', ref: root, 'aria-label': t('menu.label', { name }),
     style: { left: position.left + 'px', top: position.top + 'px' },
   },
-  item('打开详情', onOpen),
-  item('取消固定', onUnpin),
+  item(t('menu.open'), onOpen),
+  item(t('menu.unpin'), onUnpin),
   h('div', { className: 'sw-ticker-menu-sep', role: 'separator' }),
-  item('从自选移除', onRemove, true))
+  item(t('menu.remove'), onRemove, true))
 }
 
 function TickerStrip({ layout, state, rows, openStock, store }) {
   const [expanded, setExpanded] = React.useState(false)
   const [menu, setMenu] = React.useState(null)
   const menuSymbol = React.useRef(null)
+  const chips = React.useRef(new Map())
   const root = React.useRef(null)
   const trigger = React.useRef(null)
   const { cached, live, prefs, issues } = state
@@ -159,9 +168,7 @@ function TickerStrip({ layout, state, rows, openStock, store }) {
   const closeMenu = React.useCallback(restoreFocus => {
     const id = menuSymbol.current
     setMenu(null)
-    if (restoreFocus && id) {
-      document.querySelector('[' + 'data-ticker-symbol="' + id + '"' + ']')?.focus({ preventScroll: true })
-    }
+    if (restoreFocus && id) chips.current.get(id)?.focus({ preventScroll: true })
   }, [])
 
   function stock(row) {
@@ -170,27 +177,29 @@ function TickerStrip({ layout, state, rows, openStock, store }) {
     const pct = displayPct(quote?.changePct)
     const hostDown = issues.some(issue => issue.provider === 'host')
     const status = quoteStatus(row, quote, hostDown ? 'provider-error' : live[row.id], Date.now(), prefs.settings.interval)
-    const old = status === '缓存' || status === '报价未更新'
-    const label = [name, pct, status, quote?.quoteAt != null ? '行情时间 ' + fullTime(quote.quoteAt) : null].filter(Boolean).join('，')
+    const old = status === 'cached' || status === 'stale'
+    const label = [name, pct, status && statusText(status), quote?.quoteAt != null ? t('ticker.quoteTime', { time: fullTime(quote.quoteAt) }) : null]
+      .filter(Boolean).join('，')
     return h('button', {
       key: row.id, type: 'button', className: 'sw-ticker-stock', 'data-ticker-symbol': row.id,
       title: label, 'aria-label': label,
+      ref: node => { if (node) chips.current.set(row.id, node); else chips.current.delete(row.id) },
       onClick: () => { setExpanded(false); openStock(row.id) },
       onContextMenu: event => openMenu(row, event),
     },
     h('span', { className: 'sw-ticker-name' }, name),
-    old && h('span', { className: 'sw-ticker-cache' }, '缓存'),
+    old && h('span', { className: 'sw-ticker-cache' }, t('status.cached')),
     h('span', { className: 'sw-ticker-pct', 'data-side': direction(quote?.changePct) }, pct))
   }
   return h('div', {
     className: 'sw-ticker', 'data-stock-watch-ticker': '', 'data-inline': layout.inline || undefined,
-    'data-up-color': prefs.settings.upColor, role: 'group', 'aria-label': '固定行情', ref: root,
+    'data-up-color': prefs.settings.upColor, role: 'group', 'aria-label': t('ticker.group'), ref: root,
     style: { '--sw-chip-width': CHIP_WIDTH + 'px', '--sw-more-width': MORE_WIDTH + 'px', '--sw-chip-gap': GAP + 'px' },
     onContextMenu: event => event.preventDefault(),
   }, h('style', null, stylesheet), visible.map(stock),
   overflow.length > 0 && h('button', {
     type: 'button', className: 'sw-ticker-more', ref: trigger, 'aria-controls': expanded ? menuId : undefined,
-    'aria-expanded': expanded, 'aria-label': '另外 ' + overflow.length + ' 只固定股票',
+    'aria-expanded': expanded, 'aria-label': t('ticker.more', { count: overflow.length }),
     onClick: () => setExpanded(!expanded),
   }, '+' + overflow.length),
   expanded && overflow.length > 0 && h('div', { className: 'sw-ticker-popup', id: menuId }, overflow.map(stock)),

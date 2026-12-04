@@ -1,4 +1,5 @@
 import { cleanName, DEFAULT_SETTINGS, MAX_SYMBOLS, settings, symbol } from '../shared/model.js'
+import { t } from './strings.js'
 
 export const PREFS = 'dsh-stock-watch/preferences-v1'
 const CACHE = 'dsh-stock-watch/quotes-v1'
@@ -41,7 +42,7 @@ export function createStore(storage) {
       patch({ prefs: value, error: null })
       return true
     } catch {
-      patch({ error: '保存失败，自选列表未更改。' })
+      patch({ error: t('error.save') })
       return false
     }
   }
@@ -68,7 +69,7 @@ export function createStore(storage) {
       const { prefs } = state
       if (!tick || prefs.rows.some(row => row.id === tick.id)) return false
       if (prefs.rows.length >= MAX_SYMBOLS) {
-        patch({ error: '自选已达到 100 只。' })
+        patch({ error: t('error.limit', { count: MAX_SYMBOLS }) })
         return false
       }
       return save({ ...prefs, rows: [...prefs.rows, { ...tick, name: cleanName(item.name) }] })
@@ -139,8 +140,11 @@ export function createStore(storage) {
       patch({ cached, live, issues: result.issues, lastChecked: Date.now(), loading: false })
     },
     setLoading(loading) { patch({ loading }) },
-    failed() {
-      patch({ loading: false, issues: [{ provider: 'host', code: 'unavailable', retryAt: null }] })
+    failed(failure) {
+      const code = typeof failure?.code === 'string' && failure.code ? failure.code : 'unavailable'
+      const issue = { provider: 'host', code, retryAt: null }
+      if (typeof failure?.message === 'string' && failure.message) issue.detail = failure.message.slice(0, 200)
+      patch({ loading: false, issues: [issue] })
     },
     resync() {
       const prefs = cleanPrefs(read(storage, PREFS))

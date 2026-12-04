@@ -1,6 +1,25 @@
 export const INTERVALS = [5, 10, 15, 30]
 export const DEFAULT_SETTINGS = { interval: 10, upColor: 'red' }
 export const MAX_SYMBOLS = 100
+
+/**
+ * Host-side defaults. A profile row may override them in `cordis.patch.yml`;
+ * `limitsOf()` clamps whatever arrives so a typo cannot stall every request.
+ */
+export const LIMITS = { batchSize: 30, minFetchAge: 4_500, cacheLimit: 600, searchCacheSize: 64 }
+
+export function limitsOf(value) {
+  const read = (key, min, max) => {
+    const parsed = Number(value?.[key])
+    return Number.isFinite(parsed) ? Math.min(max, Math.max(min, Math.round(parsed))) : LIMITS[key]
+  }
+  return {
+    batchSize: read('batchSize', 1, 100),
+    minFetchAge: read('minFetchAge', 0, 60_000),
+    cacheLimit: read('cacheLimit', 20, 5_000),
+    searchCacheSize: read('searchCacheSize', 4, 512),
+  }
+}
 export const SEEDS = [
   { id: 'SH.000001', name: '上证指数' },
   { id: 'SZ.399001', name: '深证成指' },
@@ -37,10 +56,7 @@ export function moves(last, previousClose) {
   return { change, changePct: change / previousClose * 100 }
 }
 
-const localTime = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-})
-export const displayTime = ms => Number.isFinite(ms) ? localTime.format(new Date(ms)) : '—'
+export { displayClock as displayTime } from './time.js'
 
 export function displayValue(value, { sign = false, decimals = 2 } = {}) {
   if (!Number.isFinite(value)) return '—'

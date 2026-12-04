@@ -1,0 +1,249 @@
+/**
+ * One dictionary, one translator. `installStrings()` reads the Harness locale
+ * service when the composition provides it and re-installs on a locale change;
+ * without it the module falls back to the browser language, then to Chinese.
+ * `t()` reads the dictionary at call time, so components need no plumbing.
+ */
+
+const zh = {
+  'tab.title': '自选行情',
+  'guide.description': '查看 A 股和港股报价',
+  'footer.tip': '请先打开一个会话。',
+
+  'panel.label': '自选行情',
+  'panel.title': '自选行情',
+  'panel.subtitle.checked': '最近检查 {time}',
+  'panel.subtitle.markets': 'A 股 · 港股',
+
+  'action.add': '添加股票',
+  'action.refresh': '刷新行情',
+  'action.settings': '行情设置',
+  'action.closeSearch': '关闭搜索',
+  'action.cancel': '取消',
+  'action.remove': '移除',
+  'action.pin': '置顶',
+  'action.unpin': '取消置顶',
+  'action.moveUp': '上移',
+  'action.moveDown': '下移',
+  'action.pinNamed': '置顶 {name}',
+  'action.unpinNamed': '取消置顶 {name}',
+  'action.moveUpNamed': '上移 {name}',
+  'action.moveDownNamed': '下移 {name}',
+  'action.tickerOn': '取消固定行情',
+  'action.tickerOff': '固定到对话栏',
+
+  'settings.interval': '盘中刷新',
+  'settings.interval.option': '{seconds} 秒',
+  'settings.upColor': '上涨颜色',
+  'settings.upColor.red': '红涨绿跌',
+  'settings.upColor.green': '绿涨红跌',
+  'settings.source': '行情来自新浪财经和腾讯财经。报价时间以数据源为准。',
+
+  'ticker.section': '对话栏固定行情',
+  'ticker.empty': '展开一只自选股，点「固定到对话栏」。',
+  'ticker.group': '固定行情',
+  'ticker.more': '另外 {count} 只固定股票',
+  'ticker.quoteTime': '行情时间 {time}',
+
+  'search.placeholder': '股票名称或代码',
+  'search.label': '搜索股票',
+  'search.waiting': '正在查询…',
+  'search.failed': '搜索{reason}。可直接输入带市场的代码。',
+  'search.empty': '未找到标的。可试 SH.600519 或 HK.00700。',
+  'search.emptyHint': '输入名称，或直接输入 SH.600519。',
+  'search.added': '已添加',
+
+  'sort.label': '排序',
+  'sort.manual': '自选顺序',
+  'sort.rise': '涨幅优先',
+  'sort.fall': '跌幅优先',
+
+  'columns.price': '最新价',
+  'columns.change': '涨跌幅',
+  'list.label': '股票列表',
+  'foot.loading': '正在更新行情…',
+  'foot.count': '{count} 只自选 · 行情时间为北京时间',
+
+  'empty.title': '添加第一只自选',
+  'empty.body': '搜索股票，或从常用标的开始。',
+
+  'row.pinned': '置顶',
+  'row.timeTitle': '{time}（北京时间）',
+  'row.prevClose': '昨收',
+  'row.open': '今开',
+  'row.change': '涨跌额',
+  'row.currency': '币种',
+  'row.quote': '行情 {time}',
+  'row.fetched': '获取 {time}',
+  'row.confirm': '移除这只自选？',
+
+  'menu.label': '{name} 快捷操作',
+  'menu.open': '打开详情',
+  'menu.unpin': '取消固定',
+  'menu.remove': '从自选移除',
+
+  'status.halted': '停牌',
+  'status.cached': '缓存',
+  'status.sourceError': '源异常',
+  'status.noTrade': '暂无成交',
+  'status.pending': '待报价',
+  'status.closed': '非交易时段',
+  'status.break': '午间休市',
+  'status.unknownTime': '时间未知',
+  'status.stale': '报价未更新',
+
+  'reason.rate': '请求受限',
+  'reason.timeout': '请求超时',
+  'reason.format': '数据格式异常',
+  'reason.network': '连接失败',
+  'reason.unavailable': '暂时不可用',
+  'reason.http': '暂时不可用',
+  'reason.busy': '查询繁忙',
+
+  'source.sina': '新浪',
+  'source.tencent': '腾讯',
+  'source.host': '行情服务',
+
+  'error.save': '保存失败，自选列表未更改。',
+  'error.limit': '自选已达到 {count} 只。',
+}
+
+const en = {
+  'tab.title': 'Stock watch',
+  'guide.description': 'A-share and Hong Kong quotes',
+  'footer.tip': 'Open a session first.',
+
+  'panel.label': 'Stock watch',
+  'panel.title': 'Stock watch',
+  'panel.subtitle.checked': 'Checked {time}',
+  'panel.subtitle.markets': 'A-shares · Hong Kong',
+
+  'action.add': 'Add stock',
+  'action.refresh': 'Refresh quotes',
+  'action.settings': 'Quote settings',
+  'action.closeSearch': 'Close search',
+  'action.cancel': 'Cancel',
+  'action.remove': 'Remove',
+  'action.pin': 'Pin',
+  'action.unpin': 'Unpin',
+  'action.moveUp': 'Move up',
+  'action.moveDown': 'Move down',
+  'action.pinNamed': 'Pin {name}',
+  'action.unpinNamed': 'Unpin {name}',
+  'action.moveUpNamed': 'Move {name} up',
+  'action.moveDownNamed': 'Move {name} down',
+  'action.tickerOn': 'Unpin from composer',
+  'action.tickerOff': 'Pin to composer',
+
+  'settings.interval': 'Session refresh',
+  'settings.interval.option': '{seconds}s',
+  'settings.upColor': 'Up color',
+  'settings.upColor.red': 'Red up, green down',
+  'settings.upColor.green': 'Green up, red down',
+  'settings.source': 'Quotes come from Sina and Tencent. Quote times follow the source.',
+
+  'ticker.section': 'Pinned in the composer',
+  'ticker.empty': 'Expand a stock and choose "Pin to composer".',
+  'ticker.group': 'Pinned quotes',
+  'ticker.more': '{count} more pinned stocks',
+  'ticker.quoteTime': 'quoted {time}',
+
+  'search.placeholder': 'Stock name or code',
+  'search.label': 'Search stocks',
+  'search.waiting': 'Searching…',
+  'search.failed': 'Search {reason}. You can type a market-qualified code instead.',
+  'search.empty': 'No match. Try SH.600519 or HK.00700.',
+  'search.emptyHint': 'Type a name, or a code like SH.600519.',
+  'search.added': 'Added',
+
+  'sort.label': 'Sort',
+  'sort.manual': 'List order',
+  'sort.rise': 'Gainers first',
+  'sort.fall': 'Losers first',
+
+  'columns.price': 'Last',
+  'columns.change': 'Change',
+  'list.label': 'Stock list',
+  'foot.loading': 'Updating quotes…',
+  'foot.count': '{count} stocks · quotes in Beijing time',
+
+  'empty.title': 'Add your first stock',
+  'empty.body': 'Search for a stock, or start from a common symbol.',
+
+  'row.pinned': 'Pinned',
+  'row.timeTitle': '{time} (Beijing time)',
+  'row.prevClose': 'Prev close',
+  'row.open': 'Open',
+  'row.change': 'Change',
+  'row.currency': 'Currency',
+  'row.quote': 'Quote {time}',
+  'row.fetched': 'Fetched {time}',
+  'row.confirm': 'Remove this stock?',
+
+  'menu.label': 'Actions for {name}',
+  'menu.open': 'Open details',
+  'menu.unpin': 'Unpin',
+  'menu.remove': 'Remove from list',
+
+  'status.halted': 'Halted',
+  'status.cached': 'Cached',
+  'status.sourceError': 'Source error',
+  'status.noTrade': 'No trade',
+  'status.pending': 'Pending',
+  'status.closed': 'Market closed',
+  'status.break': 'Lunch break',
+  'status.unknownTime': 'Time unknown',
+  'status.stale': 'Quote stale',
+
+  'reason.rate': 'is rate limited',
+  'reason.timeout': 'timed out',
+  'reason.format': 'returned unexpected data',
+  'reason.network': 'failed to connect',
+  'reason.unavailable': 'is unavailable',
+  'reason.http': 'is unavailable',
+  'reason.busy': 'is busy',
+
+  'source.sina': 'Sina',
+  'source.tencent': 'Tencent',
+  'source.host': 'Quote service',
+
+  'error.save': 'Could not save; the watchlist is unchanged.',
+  'error.limit': 'The watchlist already holds {count} stocks.',
+}
+
+const DICTS = { zh, en }
+let dictionary = zh
+
+/** Translate one key; `{name}` placeholders come from `vars`. */
+export function t(key, vars) {
+  const text = dictionary[key] ?? zh[key] ?? key
+  if (!vars) return text
+  return text.replace(/\{(\w+)\}/g, (match, name) => Object.hasOwn(vars, name) ? String(vars[name]) : match)
+}
+
+function localeId(ctx) {
+  try {
+    const id = ctx?.locale?.getLocale?.()?.id
+    if (typeof id === 'string' && id) return id
+  } catch {
+    // The locale service is optional; fall through to the browser preference.
+  }
+  const tag = globalThis.navigator?.language
+  return typeof tag === 'string' ? tag : 'zh'
+}
+
+function apply(ctx) {
+  dictionary = localeId(ctx).toLowerCase().startsWith('zh') ? zh : en
+}
+
+/** Install the current locale and follow changes. Returns its disposer. */
+export function installStrings(ctx) {
+  apply(ctx)
+  try {
+    const off = ctx?.locale?.subscribe?.(() => apply(ctx))
+    if (typeof off === 'function') return off
+  } catch {
+    // No locale service in this composition: keep the detected dictionary.
+  }
+  return () => {}
+}

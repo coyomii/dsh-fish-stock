@@ -38,11 +38,13 @@ function record(id, name, last, previousClose, open, at, provider, fetchedAt, ha
 export function parseSina(body, fetchedAt) {
   const matches = [...body.matchAll(/(?:var\s+)?hq_str_((?:sh|sz|bj)\d{6})\s*=\s*"([^"]*)"/gi)]
   if (!matches.length) throw new FeedError('format')
-  return matches.map(match => {
+  return matches.flatMap(match => {
     const tick = symbol(match[1])
     const f = match[2].split(',')
-    return record(tick.id, f[0], positive(f[3]), positive(f[2]), positive(f[1]),
-      quoteTime(f[30] + ' ' + f[31]), 'sina', fetchedAt, f[32] === '03')
+    // One truncated or vendor-specific row must not poison the whole batch.
+    if (!tick || f.length < 4) return []
+    return [record(tick.id, f[0], positive(f[3]), positive(f[2]), positive(f[1]),
+      quoteTime(f[30] + ' ' + f[31]), 'sina', fetchedAt, f[32] === '03')]
   })
 }
 
