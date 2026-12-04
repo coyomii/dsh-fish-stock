@@ -1,4 +1,6 @@
 {
-  "name": "DSH 行情助手",
-  "description": "在 DSH 右侧面板查看 A 股、指数和港股自选行情。"
+  "meta": {
+    "title": "DSH 行情助手",
+    "description": "在 DSH 右侧面板查看 A 股、指数和港股自选行情。"
+  }
 }

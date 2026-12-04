@@ -59,8 +59,67 @@ function useTickerLayout(sessionId, enabled) {
   return layout
 }
 
-function TickerStrip({ layout, state, rows, openStock }) {
+function TickerMenu({ anchor, name, onClose, onOpen, onUnpin, onRemove }) {
+  const root = React.useRef(null)
+  const [position, setPosition] = React.useState({ left: anchor.x, top: anchor.y })
+
+  React.useLayoutEffect(() => {
+    const node = root.current
+    if (!node) return
+    const box = node.getBoundingClientRect()
+    setPosition({
+      left: Math.max(6, Math.min(anchor.x, window.innerWidth - box.width - 6)),
+      top: Math.max(6, Math.min(anchor.y, window.innerHeight - box.height - 6)),
+    })
+    node.querySelector('[role="menuitem"]')?.focus({ preventScroll: true })
+  }, [anchor.x, anchor.y])
+
+  React.useEffect(() => {
+    const outside = event => { if (!root.current?.contains(event.target)) onClose(false) }
+    const keys = event => {
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        onClose(true)
+        return
+      }
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+      event.preventDefault()
+      const items = [...root.current.querySelectorAll('[role="menuitem"]')]
+      const index = items.indexOf(document.activeElement)
+      items[(index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus({ preventScroll: true })
+    }
+    const dismiss = () => onClose(false)
+    document.addEventListener('pointerdown', outside, true)
+    document.addEventListener('keydown', keys, true)
+    window.addEventListener('resize', dismiss)
+    window.addEventListener('scroll', dismiss, true)
+    return () => {
+      document.removeEventListener('pointerdown', outside, true)
+      document.removeEventListener('keydown', keys, true)
+      window.removeEventListener('resize', dismiss)
+      window.removeEventListener('scroll', dismiss, true)
+    }
+  }, [onClose])
+
+  const item = (label, action, danger) => h('button', {
+    type: 'button', role: 'menuitem', className: 'sw-ticker-menu-item', 'data-danger': danger || undefined,
+    onClick: action,
+  }, label)
+
+  return h('div', {
+    className: 'sw-ticker-menu', role: 'menu', ref: root, 'aria-label': name + ' 快捷操作',
+    style: { left: position.left + 'px', top: position.top + 'px' },
+  },
+  item('打开详情', onOpen),
+  item('取消固定', onUnpin),
+  h('div', { className: 'sw-ticker-menu-sep', role: 'separator' }),
+  item('从自选移除', onRemove, true))
+}
+
+function TickerStrip({ layout, state, rows, openStock, store }) {
   const [expanded, setExpanded] = React.useState(false)
+  const [menu, setMenu] = React.useState(null)
+  const menuSymbol = React.useRef(null)
   const root = React.useRef(null)
   const trigger = React.useRef(null)
   const { cached, live, prefs, issues } = state
@@ -89,6 +148,22 @@ function TickerStrip({ layout, state, rows, openStock }) {
   }, [expanded])
   React.useEffect(() => { if (!overflow.length) setExpanded(false) }, [overflow.length])
 
+  function openMenu(row, event) {
+    event.preventDefault()
+    event.stopPropagation()
+    setExpanded(false)
+    menuSymbol.current = row.id
+    setMenu({ id: row.id, x: event.clientX, y: event.clientY })
+  }
+
+  const closeMenu = React.useCallback(restoreFocus => {
+    const id = menuSymbol.current
+    setMenu(null)
+    if (restoreFocus && id) {
+      document.querySelector('[' + 'data-ticker-symbol="' + id + '"' + ']')?.focus({ preventScroll: true })
+    }
+  }, [])
+
   function stock(row) {
     const quote = cached[row.id]
     const name = quote?.name || row.name || row.id
@@ -101,6 +176,7 @@ function TickerStrip({ layout, state, rows, openStock }) {
       key: row.id, type: 'button', className: 'sw-ticker-stock', 'data-ticker-symbol': row.id,
       title: label, 'aria-label': label,
       onClick: () => { setExpanded(false); openStock(row.id) },
+      onContextMenu: event => openMenu(row, event),
     },
     h('span', { className: 'sw-ticker-name' }, name),
     old && h('span', { className: 'sw-ticker-cache' }, '缓存'),
@@ -110,13 +186,22 @@ function TickerStrip({ layout, state, rows, openStock }) {
     className: 'sw-ticker', 'data-stock-watch-ticker': '', 'data-inline': layout.inline || undefined,
     'data-up-color': prefs.settings.upColor, role: 'group', 'aria-label': '固定行情', ref: root,
     style: { '--sw-chip-width': CHIP_WIDTH + 'px', '--sw-more-width': MORE_WIDTH + 'px', '--sw-chip-gap': GAP + 'px' },
+    onContextMenu: event => event.preventDefault(),
   }, h('style', null, stylesheet), visible.map(stock),
   overflow.length > 0 && h('button', {
     type: 'button', className: 'sw-ticker-more', ref: trigger, 'aria-controls': expanded ? menuId : undefined,
     'aria-expanded': expanded, 'aria-label': '另外 ' + overflow.length + ' 只固定股票',
     onClick: () => setExpanded(!expanded),
   }, '+' + overflow.length),
-  expanded && overflow.length > 0 && h('div', { className: 'sw-ticker-popup', id: menuId }, overflow.map(stock)))
+  expanded && overflow.length > 0 && h('div', { className: 'sw-ticker-popup', id: menuId }, overflow.map(stock)),
+  menu && createPortal(h(TickerMenu, {
+    anchor: menu,
+    name: cached[menu.id]?.name || rows.find(row => row.id === menu.id)?.name || menu.id,
+    onClose: closeMenu,
+    onOpen: () => { const id = menu.id; setMenu(null); openStock(id) },
+    onUnpin: () => { store.toggleTicker(menu.id); setMenu(null) },
+    onRemove: () => { store.remove(menu.id); setMenu(null) },
+  }), document.body))
 }
 
 export function createTicker({ store, openStock, session, watchTicker }) {
@@ -132,6 +217,6 @@ export function createTicker({ store, openStock, session, watchTicker }) {
     if (!watching) return null
     const byId = new Map(state.prefs.rows.map(row => [row.id, row]))
     const rows = state.prefs.ticker.map(id => byId.get(id)).filter(Boolean)
-    return createPortal(h(TickerStrip, { layout, state, rows, openStock }), layout.target)
+    return createPortal(h(TickerStrip, { layout, state, rows, openStock, store }), layout.target)
   }
 }
