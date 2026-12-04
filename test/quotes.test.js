@@ -1,0 +1,179 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { displayPct, moves, symbol } from '../src/shared/model.js'
+import { createProviders, FeedError, parseSina, parseTencent } from '../src/host/providers.js'
+import { marketWindow } from '../src/host/market-clock.js'
+import { createQuoteService } from '../src/host/service.js'
+import { createStore } from '../src/client/state.js'
+
+const time = Date.parse('2026-12-04T10:27:11+08:00')
+const beijing = '2026-12-04T'
+const item = symbol('sh600519')
+const hk = symbol('hk700')
+
+function sinaLine({ code = 'sh600519', name = '贵州茅台', open = 98, close = 100, last = 102, status = '00' } = {}) {
+  const fields = Array(33).fill('')
+  for (const [key, value] of Object.entries({ 0: name, 1: open, 2: close, 3: last, 30: '2026-12-04', 31: '10:27:11', 32: status })) fields[key] = value
+  return 'var hq_str_' + code + '="' + fields.join(',') + '";'
+}
+
+test('symbol identity keeps leading zeros and separates an index from a ticker', () => {
+  assert.equal(hk.id, 'HK.00700')
+  assert.notEqual(symbol('SH.000001').id, symbol('SZ.000001').id)
+  assert.equal(symbol('000001'), null)
+  assert.equal(symbol('sz00001'), null)
+  assert.equal(symbol('HK.000700'), null)
+  assert.equal(symbol('sh600519?other=true'), null)
+})
+
+test('moves use the raw previous close, including null, unchanged and negative values', () => {
+  assert.deepEqual(moves(0, 10), { change: null, changePct: null })
+  assert.deepEqual(moves(10, null), { change: null, changePct: null })
+  assert.equal(displayPct(moves(98, 100).changePct), '-2.00%')
+  assert.equal(displayPct(moves(102, 100).changePct), '+2.00%')
+  assert.equal(displayPct(moves(100, 100).changePct), '0.00%')
+  assert.equal(displayPct(null), '—')
+})
+
+test('Sina handles multiple lines, dates, no-trade rows and an empty response', () => {
+  const rows = parseSina(sinaLine() + '\r\n' + sinaLine({ code: 'sz000001', last: 0, status: '03' }), time + 50)
+  assert.equal(rows[0].name, '贵州茅台')
+  assert.equal(rows[0].quoteAt, time)
+  assert.equal(rows[0].previousClose, 100)
+  assert.equal(rows[0].fetchedAt, time + 50)
+  assert.equal(rows[1].last, null)
+  assert.equal(rows[1].halted, true)
+  assert.throws(() => parseSina('<html>unavailable</html>', time), { code: 'format' })
+})
+
+test('Tencent parses indexed quote fields and isolates missing codes', () => {
+  const fields = []
+  fields[1] = '腾讯控股'
+  fields[3] = '99'
+  fields[4] = '100'
+  fields[5] = '98'
+  fields[30] = '2026/12/04 10:27:11'
+  const rows = parseTencent(JSON.stringify({ r_hk00700: fields }), [hk, symbol('hk00941')], time)
+  assert.equal(rows[0].quoteAt, time)
+  assert.equal(rows[0].changePct, -1)
+  assert.equal(rows[1].last, null)
+  assert.throws(() => parseTencent('{"error":true}', [hk], time), { code: 'format' })
+})
+
+test('providers decode GB18030 bytes, normalize search results and preserve rate limit metadata', async () => {
+  const gb18030 = Buffer.concat([Buffer.from('var hq_str_sh600519="'), Buffer.from([0xb9, 0xf3, 0xd6, 0xdd, 0xc3, 0xa9, 0xcc, 0xa8]), Buffer.from(',100,99,101";')])
+  const fetches = []
+  const provider = createProviders(async (url, init) => {
+    fetches.push({ url: String(url), init })
+    if (String(url).includes('smartbox')) {
+      return Response.json({ data: { stock: [['sh', '600519', '贵州茅台'], ['us', 'AAPL', '苹果']] } })
+    }
+    if (String(url).includes('qt.gtimg.cn')) return new Response(null, { status: 429, headers: { 'Retry-After': '12' } })
+    return new Response(gb18030)
+  }, () => time)
+  const signal = new AbortController().signal
+  const quotes = await provider.quotes('sina', [item], signal)
+  assert.equal(quotes[0].name, '贵州茅台')
+  assert.equal(fetches[0].init.headers.Referer, 'https://finance.sina.com.cn/')
+  assert.equal(fetches[0].init.redirect, 'error')
+  await assert.rejects(provider.quotes('tencent', [hk], signal), { code: 'rate', retryAfter: 12_000 })
+  assert.deepEqual((await provider.search('茅台', signal)).map(row => row.id), ['SH.600519'])
+})
+
+test('uses China market times with different mainland and Hong Kong lunch windows', () => {
+  assert.equal(marketWindow('SH', Date.parse(beijing + '11:45:00+08:00')), 'break')
+  assert.equal(marketWindow('HK', Date.parse(beijing + '11:45:00+08:00')), 'scheduled')
+  assert.equal(marketWindow('HK', Date.parse(beijing + '15:40:00+08:00')), 'scheduled')
+  assert.equal(marketWindow('SH', Date.parse(beijing + '15:40:00+08:00')), 'outside')
+  assert.equal(marketWindow('HK', Date.parse('2026-12-05T10:00:00+08:00')), 'weekend')
+})
+
+test('deduplicates concurrent fetches, retains cached quotes and applies independent backoff', async () => {
+  let now = time
+  let failing = false
+  const counts = { sina: 0, tencent: 0 }
+  const s = createQuoteService({ now: () => now, feeds: {
+    async quotes(name, ticks) {
+      counts[name]++
+      if (name === 'sina' && failing) throw new FeedError('rate', 20_000)
+      return ticks.map(tick => ({ id: tick.id, name: '', last: 100, quoteAt: now, fetchedAt: now }))
+    },
+  } })
+  try {
+    const ids = [item.id, hk.id]
+    await Promise.all([s.quotes(ids), s.quotes(ids)])
+    assert.deepEqual(counts, { sina: 1, tencent: 1 })
+    failing = true
+    now += 5_000
+    const stale = await s.quotes(ids)
+    assert.equal(stale.rows[0].state, 'provider-error')
+    assert.equal(stale.rows[0].quote.quoteAt, time)
+    assert.equal(stale.rows[1].state, 'ready')
+    assert.equal(stale.issues[0].retryAt, now + 20_000)
+    now += 5_000
+    await s.quotes(ids)
+    assert.deepEqual(counts, { sina: 2, tencent: 3 })
+  } finally {
+    s.dispose()
+  }
+})
+
+test('an older quote never replaces the new cached quote', async () => {
+  let now = time
+  const s = createQuoteService({ now: () => now, feeds: { async quotes() {
+    return [{ id: item.id, last: now === time ? 101 : 99, quoteAt: now === time ? time : time - 100, fetchedAt: now }]
+  } } })
+  try {
+    assert.equal((await s.quotes([item.id])).rows[0].quote.last, 101)
+    now += 5_000
+    assert.equal((await s.quotes([item.id])).rows[0].quote.last, 101)
+  } finally {
+    s.dispose()
+  }
+})
+
+test('disposal cancels upstream work', async () => {
+  let started
+  const ready = new Promise(resolve => { started = resolve })
+  const s = createQuoteService({ feeds: {
+    quotes(_name, _ticks, signal) {
+      started()
+      return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }))
+    },
+  } })
+  const pending = s.quotes([item.id])
+  await ready
+  s.dispose()
+  await assert.rejects(pending, { name: 'AbortError' })
+})
+
+test('keeps watchlist order, pin and quotes after reload and surfaces failed writes', () => {
+  const values = new Map()
+  let fail = false
+  const disk = {
+    getItem: key => values.get(key),
+    setItem: (key, value) => { if (fail) throw new Error('quota'); values.set(key, value) },
+  }
+  const store = createStore(disk)
+  assert.equal(store.add(item), true)
+  assert.equal(store.add(item), false)
+  assert.equal(store.add(hk), true)
+  store.pin(hk.id)
+  store.move(hk.id, -1)
+  store.configure({ interval: 15 })
+  store.accept({ rows: [{ id: item.id, state: 'ready', quote: { last: 3, quoteAt: time, fetchedAt: time } }], issues: [] })
+  store.accept({ rows: [{ id: item.id, state: 'provider-error', quote: null }], issues: [] })
+  let reloaded = createStore(disk)
+  assert.equal(reloaded.get().prefs.rows[0].id, hk.id)
+  assert.equal(reloaded.get().prefs.pinned, hk.id)
+  assert.equal(reloaded.get().prefs.settings.interval, 15)
+  assert.equal(reloaded.get().cached[item.id].last, 3)
+  fail = true
+  assert.equal(reloaded.remove(hk.id), false)
+  assert.equal(reloaded.get().prefs.pinned, hk.id)
+  assert.ok(reloaded.get().error)
+  fail = false
+  assert.equal(reloaded.remove(hk.id), true)
+  reloaded = createStore(disk)
+  assert.equal(reloaded.get().prefs.pinned, null)
+})

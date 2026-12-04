@@ -1,0 +1,116 @@
+import { MAX_SYMBOLS, symbol } from '../shared/model.js'
+import { createProviders, FeedError } from './providers.js'
+
+const MIN_FETCH_AGE = 4_500
+const BATCH_SIZE = 30
+const CACHE_LIMIT = 600
+
+function cachePut(cache, key, value, max = CACHE_LIMIT) {
+  cache.delete(key)
+  cache.set(key, value)
+  if (cache.size > max) cache.delete(cache.keys().next().value)
+}
+
+function quoteIsNewer(previous, candidate) {
+  if (!previous) return true
+  if (previous.quoteAt !== null && (candidate.quoteAt === null || candidate.quoteAt < previous.quoteAt)) return false
+  return candidate.fetchedAt >= previous.fetchedAt
+}
+
+export function createQuoteService({ feeds = createProviders(), now = Date.now } = {}) {
+  const lifetime = new AbortController()
+  const groups = new Map(['sina', 'tencent'].map(name => [name, {
+    cache: new Map(), attempted: new Map(), tail: Promise.resolve(),
+    nextRequest: 0, failures: 0, error: null,
+  }]))
+  const searchCache = new Map()
+  const searching = new Map()
+
+  async function fetchBatch(name, state, batch) {
+    const fetched = await feeds.quotes(name, batch, lifetime.signal)
+    const byId = new Map(fetched.map(item => [item.id, item]))
+    for (const tick of batch) {
+      const row = byId.get(tick.id)
+      const prev = state.cache.get(tick.id)
+      cachePut(state.attempted, tick.id, {
+        time: now(),
+        state: row?.halted ? 'halted' : row?.last !== null && row?.last !== undefined ? 'ready' : 'no-quote',
+      })
+      if (row?.last !== null && row?.last !== undefined && quoteIsNewer(prev, row)) {
+        cachePut(state.cache, tick.id, row)
+      }
+    }
+  }
+
+  async function getMarket(name, ticks, signal) {
+    if (!ticks.length) return { rows: [], issue: null }
+    const state = groups.get(name)
+    const job = state.tail.then(async () => {
+      signal?.throwIfAborted()
+      lifetime.signal.throwIfAborted()
+      const due = ticks.filter(t => now() - (state.attempted.get(t.id)?.time ?? -Infinity) >= MIN_FETCH_AGE)
+      if (due.length && now() >= state.nextRequest) {
+        try {
+          for (let i = 0; i < due.length; i += BATCH_SIZE) await fetchBatch(name, state, due.slice(i, i + BATCH_SIZE))
+          state.error = null
+          state.failures = 0
+        } catch (error) {
+          if (lifetime.signal.aborted) throw error
+          state.error = error instanceof FeedError ? error.code : 'network'
+          state.failures += 1
+          state.nextRequest = now() + Math.max(error.retryAfter || 0, Math.min(120_000, 5000 * 2 ** state.failures))
+        }
+      }
+      return {
+        rows: ticks.map(tick => ({
+          id: tick.id,
+          quote: state.cache.get(tick.id) ?? null,
+          state: state.error ? 'provider-error' : state.attempted.get(tick.id)?.state ?? 'no-quote',
+        })),
+        issue: state.error ? { provider: name, code: state.error, retryAt: state.nextRequest } : null,
+      }
+    })
+    state.tail = job.catch(() => {})
+    return job
+  }
+
+  return {
+    async quotes(ids, signal) {
+      if (!Array.isArray(ids) || ids.length > MAX_SYMBOLS) throw new Error('Invalid symbol list')
+      const ticks = new Map()
+      for (const id of ids) {
+        const tick = symbol(id)
+        if (!tick) throw new Error('Invalid symbol')
+        ticks.set(tick.id, tick)
+      }
+      const cn = []
+      const hk = []
+      for (const tick of ticks.values()) (tick.market === 'HK' ? hk : cn).push(tick)
+      const results = await Promise.all([getMarket('sina', cn, signal), getMarket('tencent', hk, signal)])
+      return {
+        rows: results.flatMap(item => item.rows),
+        issues: results.flatMap(item => item.issue ? [item.issue] : []),
+      }
+    },
+    async search(query, signal) {
+      signal?.throwIfAborted()
+      lifetime.signal.throwIfAborted()
+      const key = query.trim().toLowerCase()
+      if (!key || key.length > 48) return { matches: [], issue: null }
+      const cached = searchCache.get(key)
+      if (cached && now() < cached.until) return cached.payload
+      if (!searching.has(key)) {
+        if (searching.size >= 3) return { matches: [], issue: 'busy' }
+        const request = feeds.search(key, lifetime.signal).then(matches => {
+          const payload = { matches, issue: null }
+          cachePut(searchCache, key, { until: now() + 60_000, payload }, 64)
+          return payload
+        }).catch(error => ({ matches: [], issue: error instanceof FeedError ? error.code : 'network' }))
+          .finally(() => searching.delete(key))
+        searching.set(key, request)
+      }
+      return searching.get(key)
+    },
+    dispose() { lifetime.abort() },
+  }
+}
