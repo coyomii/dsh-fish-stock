@@ -1,12 +1,12 @@
 export const CHIP_MIN = 104
 export const CHIP_MAX = 150
+export const MORE_WIDTH = 46
 export const GAP = 6
 export const MAX_COLUMNS = 3
-export const MAX_ROWS = 2
-export const MAX_VISIBLE = MAX_ROWS * MAX_COLUMNS
+export const MAX_ROWS = 3
 export const CHIP_HEIGHT = 26
-/** Width the overflow badge reserves to the left of the grid. */
-export const BADGE_WIDTH = 30
+export const DENSE_HEIGHT = 24
+export const DENSE_GAP = 4
 
 const NAME_FONT = 400
 const PCT_FONT = 650
@@ -55,36 +55,43 @@ export function chipWidth(name, pct, family) {
 }
 
 /**
- * How many rows of chips the header can host. Two rows of 26px chips plus the
- * gap and margins is the ceiling; taller headers stay at two.
+ * How many rows of chips the header can host, and at which density. Three rows
+ * only fit with the denser chip, so the caller must apply the returned height.
  */
 export function rowsFor(headerHeight) {
   if (!Number.isFinite(headerHeight)) return { rows: 1, height: CHIP_HEIGHT, gap: GAP }
-  if (headerHeight - 8 >= MAX_ROWS * CHIP_HEIGHT + (MAX_ROWS - 1) * GAP) return { rows: MAX_ROWS, height: CHIP_HEIGHT, gap: GAP }
+  if (headerHeight - 8 >= MAX_ROWS * DENSE_HEIGHT + (MAX_ROWS - 1) * DENSE_GAP) {
+    return { rows: MAX_ROWS, height: DENSE_HEIGHT, gap: DENSE_GAP }
+  }
+  if (headerHeight - 8 >= 2 * CHIP_HEIGHT + GAP) return { rows: 2, height: CHIP_HEIGHT, gap: GAP }
   return { rows: 1, height: CHIP_HEIGHT, gap: GAP }
 }
 
 /**
  * Fit chips into a right-aligned grid of up to `rows` rows and `columnsMax`
- * columns. The overflow badge is not a cell: it sits beside the grid, so a full
- * grid keeps all its chips and `over` only reports that more are pinned.
- * Column width is the widest chip in that column so rows stay aligned.
+ * columns. Returns how many chips to show and whether the overflow control is
+ * needed; column width is the widest chip in that column so rows stay aligned.
  */
-export function gridLayout(widths, { available, rows = 1, gap = GAP, columnsMax = MAX_COLUMNS } = {}) {
+export function gridLayout(widths, { available, rows = 1, gap = GAP, columnsMax = MAX_COLUMNS, moreWidth = MORE_WIDTH } = {}) {
   const total = widths.length
   const cap = Math.max(1, rows) * columnsMax
-  for (let show = Math.min(total, cap); show >= 1; show--) {
-    const columns = Math.min(columnsMax, show)
-    const usedRows = Math.ceil(show / columns)
+  for (let show = Math.min(total, cap); show >= 0; show--) {
+    const over = total > show
+    const cells = show + (over ? 1 : 0)
+    if (cells === 0) return { show: 0, over: false, columns: 1, rows: 1 }
+    const columns = Math.min(columnsMax, cells)
+    const usedRows = Math.ceil(cells / columns)
     if (usedRows > rows) continue
     let used = 0
     for (let column = 0; column < columns; column++) {
       let widest = 0
-      for (let index = column; index < show; index += columns) widest = Math.max(widest, widths[index])
+      for (let index = column; index < cells; index += columns) {
+        widest = Math.max(widest, index < show ? widths[index] : moreWidth)
+      }
       used += widest
     }
     used += (columns - 1) * gap
-    if (used <= available) return { show, over: total > show, columns, rows: usedRows }
+    if (used <= available) return { show, over, columns, rows: usedRows }
   }
   return { show: 0, over: total > 0, columns: 1, rows: 1 }
 }
