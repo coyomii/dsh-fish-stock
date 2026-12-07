@@ -121,7 +121,7 @@
   font-size: 12px; font-variant-numeric: tabular-nums;
 }
 .sw-facts dt { color: var(--sw-muted); }
-.sw-facts dd { text-align: end; }
+.sw-facts dd { text-align: start; font-weight: 600; }
 .sw-fact-line { margin-top: 4px !important; font-size: 11px; color: var(--sw-muted); font-variant-numeric: tabular-nums; }
 .sw-row-tools { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; }
 .sw-text { background: transparent; border: 0; border-radius: 5px; padding: 4px 6px; font-size: 12px; }
