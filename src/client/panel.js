@@ -1,8 +1,8 @@
 import React from 'react'
 import { direction, displayPct, displayTime, displayValue, INTERVALS, SEEDS, symbol } from '../shared/model.js'
-import { fullClock } from '../shared/time.js'
+import { displayClockSeconds, fullClock } from '../shared/time.js'
 import { strings, t } from './strings.js'
-import { quoteStatus, sameSession, shouldFlash, statusKind, statusText } from './view.js'
+import { quoteStatus, sameSession, shouldFlash, statusKind, statusText, summarizeQuotes } from './view.js'
 import stylesheet from './panel.css'
 
 const h = React.createElement
@@ -15,11 +15,8 @@ const icons = {
   refresh: 'M16.9 8a7.1 7.1 0 1 0 .1 4M17 3v5h-5',
   settings: 'M4 5h12M4 10h12M4 15h12M7 3v4m6 1v4m-5 1v4',
   search: 'M15.5 15.5l3 3M16 9a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
-  pin: 'M7 3h6m-1 0v5l3 3v2H5v-2l3-3V3m2 10v4',
-  up: 'm5 12 5-5 5 5',
-  down: 'm5 8 5 5 5-5',
   close: 'm5 5 10 10M15 5 5 15',
-  list: 'M5 5h11M5 10h11M5 15h11M2 5h.1M2 10h.1M2 15h.1',
+  check: 'm4 10 4 4 8-8',
 }
 
 export function icon(name) {
@@ -96,20 +93,13 @@ function RowMenu({ pinned, position, length, onPin, onMove, onRemove, onClose })
 
   return h('div', { className: 'sw-menu', role: 'menu', ref: root, 'aria-label': t('action.more') },
     item(pinned ? t('action.unpin') : t('action.pin'), onPin),
-    item(t('action.moveUp'), () => onMove(-1), { disabled: position <= 0 }),
-    item(t('action.moveDown'), () => onMove(1), { disabled: position >= length - 1 }),
+    item(t('action.moveUp'), onMove(-1), { disabled: position <= 0 }),
+    item(t('action.moveDown'), onMove(1), { disabled: position >= length - 1 }),
     h('div', { className: 'sw-menu-sep', role: 'separator' }),
     item(t('action.remove'), onRemove, { danger: true }))
 }
 
-const QuoteRow = React.memo(function QuoteRow(
-  { row, quote, status, position, length, pinned, onTicker, reveal, store, localeVersion },
-) {
-  const [confirm, setConfirm] = React.useState(false)
-  const [expanded, setExpanded] = React.useState(false)
-  const [menu, setMenu] = React.useState(false)
-  const trigger = React.useRef(null)
-  const more = React.useRef(null)
+const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, onSelect, localeVersion }) {
   const flash = useFlash(quote?.last)
   const now = Date.now()
   const currentSession = quote ? sameSession(quote.quoteAt, now) : false
@@ -119,63 +109,94 @@ const QuoteRow = React.memo(function QuoteRow(
   const previousSession = quote && !currentSession && quote.changePct != null
     ? t('row.previousSession', { pct: displayPct(quote.changePct) })
     : undefined
+  return h('li', {
+    className: 'sw-row', 'data-symbol': row.id,
+    'data-selected': selected || undefined, 'data-flash': flash || undefined,
+  },
+  h('button', {
+    type: 'button', className: 'sw-quote', 'aria-current': selected || undefined, 'aria-label': name,
+    onClick: () => onSelect(row.id),
+  },
+  h('span', { className: 'sw-identity' },
+    h('span', { className: 'sw-name', title: name }, name),
+    h('span', { className: 'sw-code' }, row.market + ' ' + row.code, h(StatusBadge, { token: status }))),
+  h('span', { className: 'sw-price' }, priceText(quote?.last)),
+  h('span', { className: 'sw-move', 'data-side': direction(currentSession ? quote?.changePct : null), title: previousSession },
+    h('span', { className: 'sw-move-pct' }, pctText),
+    h('span', { className: 'sw-move-amount' }, amountText))))
+}, (previous, next) => previous.quote === next.quote
+  && previous.status === next.status
+  && previous.selected === next.selected
+  && previous.row === next.row
+  && previous.localeVersion === next.localeVersion)
 
-  React.useEffect(() => {
-    if (reveal === undefined) return
-    setExpanded(true)
-    trigger.current?.scrollIntoView({ block: 'nearest' })
-    trigger.current?.focus({ preventScroll: true })
-  }, [reveal])
+function BreadthSummary({ breadth }) {
+  const total = breadth.up + breadth.down + breadth.flat
+  const counts = [
+    ['up', t('summary.up', { count: breadth.up })],
+    ['down', t('summary.down', { count: breadth.down })],
+    ...(breadth.flat > 0 ? [['flat', t('summary.flat', { count: breadth.flat })]] : []),
+  ]
+  return h('div', { className: 'sw-summary' },
+    h('div', { className: 'sw-summary-head' },
+      h('span', { className: 'sw-summary-title' }, t('summary.title')),
+      h('span', { className: 'sw-summary-counts', 'aria-label': t('summary.label', breadth) },
+        counts.map(([side, label], index) => h('span', { key: side, 'data-side': side }, (index > 0 ? ' · ' : '') + label)))),
+    h('div', { className: 'sw-summary-bar', role: 'img', 'aria-label': t('summary.label', breadth) },
+      total === 0
+        ? h('span', { 'data-side': 'empty', style: { flexGrow: 1 } })
+        : counts.map(([side]) => h('span', { key: side, 'data-side': side, style: { flexGrow: breadth[side] } }))))
+}
 
+/** Bottom sheet: the selected stock's facts, pinned in place under the list. */
+function Detail({ row, quote, pinned, position, length, onTicker, store, onClose, localeVersion }) {
+  const [menu, setMenu] = React.useState(false)
+  const [confirm, setConfirm] = React.useState(false)
+  const more = React.useRef(null)
+  const name = quote?.name || row.name || row.id
   const closeMenu = React.useCallback(restoreFocus => {
     setMenu(false)
     if (restoreFocus) more.current?.focus({ preventScroll: true })
   }, [])
-
-  return h('li', { className: 'sw-row', 'data-symbol': row.id, 'data-flash': flash || undefined },
-    h('button', { className: 'sw-quote', ref: trigger, type: 'button', 'aria-expanded': expanded, onClick: () => setExpanded(!expanded) },
-      h('span', { className: 'sw-identity' },
-        h('span', { className: 'sw-name', title: name }, name),
-        h('span', { className: 'sw-code' }, row.market + ' ' + row.code, h(StatusBadge, { token: status }))),
-      h('span', { className: 'sw-price' }, priceText(quote?.last)),
-      h('span', { className: 'sw-move', 'data-side': direction(currentSession ? quote?.changePct : null), title: previousSession },
-        h('span', { className: 'sw-move-pct' }, pctText),
-        h('span', { className: 'sw-move-amount' }, amountText))),
-    expanded && h('div', { className: 'sw-details' },
-      h('dl', { className: 'sw-facts' },
-        [t('row.prevClose'), priceText(quote?.previousClose), t('row.open'), priceText(quote?.open),
-          t('row.change'), displayValue(quote?.change, { sign: true }), t('row.currency'), currency(row.id)]
-          .map((value, i) => h(i % 2 ? 'dd' : 'dt', { key: i }, value))),
-      h('p', { className: 'sw-fact-line' }, t('row.quote', { time: fullTime(quote?.quoteAt) }) + (quote ? ' · ' + sourceName(quote.provider) : '')),
-      h('p', { className: 'sw-fact-line' }, t('row.fetched', { time: fullTime(quote?.fetchedAt) })),
-      confirm
-        ? h('div', { className: 'sw-confirm', role: 'group' }, h('span', null, t('row.confirm')),
-          h('button', { type: 'button', className: 'sw-text', onClick: () => setConfirm(false) }, t('action.cancel')),
-          h('button', { type: 'button', className: 'sw-text sw-danger', onClick: () => store.remove(row.id) }, t('action.remove')))
-        : h('div', { className: 'sw-row-tools' },
-          h('button', { type: 'button', className: 'sw-text sw-fix-ticker', 'aria-pressed': onTicker, onClick: () => store.toggleTicker(row.id) },
-            onTicker ? t('action.tickerOn') : t('action.tickerOff')),
-          h('div', { className: 'sw-more-wrap' },
-            h('button', {
-              type: 'button', className: 'sw-more', ref: more, 'aria-haspopup': 'menu',
-              'aria-expanded': menu, title: t('action.more'), 'aria-label': t('action.more'),
-              onClick: () => setMenu(!menu),
-            }, '⋯'),
-            menu && h(RowMenu, {
-              pinned, position, length, onClose: closeMenu,
-              onPin: () => { store.pin(row.id); setMenu(false) },
-              onMove: offset => { store.move(row.id, offset); setMenu(false) },
-              onRemove: () => { setMenu(false); setConfirm(true) },
-            })))))
-}, (previous, next) => previous.quote === next.quote
-  && previous.status === next.status
-  && previous.position === next.position
-  && previous.length === next.length
-  && previous.pinned === next.pinned
-  && previous.onTicker === next.onTicker
-  && previous.reveal === next.reveal
-  && previous.row === next.row
-  && previous.localeVersion === next.localeVersion)
+  const facts = [
+    [t('row.prevClose'), priceText(quote?.previousClose)],
+    [t('row.open'), priceText(quote?.open)],
+    [t('row.change'), displayValue(quote?.change, { sign: true })],
+    [t('row.currency'), currency(row.id)],
+  ]
+  return h('div', { className: 'sw-detail', role: 'region', 'aria-label': name },
+    h('div', { className: 'sw-detail-head' },
+      h('span', { className: 'sw-detail-name' }, name),
+      onTicker && h('span', { className: 'sw-badge' }, icon('check'), t('detail.pinned')),
+      h('div', { className: 'sw-detail-actions' },
+        h('div', { className: 'sw-more-wrap' },
+          h('button', {
+            type: 'button', className: 'sw-more', ref: more, 'aria-haspopup': 'menu', 'aria-expanded': menu,
+            title: t('action.more'), 'aria-label': t('action.more'), onClick: () => setMenu(!menu),
+          }, '⋯'),
+          menu && h(RowMenu, {
+            pinned, position, length, onClose: closeMenu,
+            onPin: () => { store.pin(row.id); setMenu(false) },
+            onMove: offset => { store.move(row.id, offset); setMenu(false) },
+            onRemove: () => { setMenu(false); setConfirm(true) },
+          })),
+        h('button', {
+          type: 'button', className: 'sw-close',
+          title: t('action.closeDetail'), 'aria-label': t('action.closeDetail'), onClick: onClose,
+        }, '×'))),
+    h('div', { className: 'sw-facts' },
+      facts.map(([label, value], index) => h('div', { key: index, className: 'sw-fact' },
+        h('dt', null, label), h('dd', null, value)))),
+    h('div', { className: 'sw-detail-times' },
+      h('p', null, t('row.quote', { time: fullTime(quote?.quoteAt) }) + (quote ? ' · ' + sourceName(quote.provider) : '')),
+      h('p', null, t('row.fetched', { time: fullTime(quote?.fetchedAt) }))),
+    confirm && h('div', { className: 'sw-confirm', role: 'group' }, h('span', null, t('row.confirm')),
+      h('button', { type: 'button', className: 'sw-text', onClick: () => setConfirm(false) }, t('action.cancel')),
+      h('button', {
+        type: 'button', className: 'sw-text sw-danger',
+        onClick: () => { store.remove(row.id); setConfirm(false) },
+      }, t('action.remove'))))
+}
 
 function TickerSettings({ prefs, cached, store }) {
   const rows = new Map(prefs.rows.map(row => [row.id, row]))
@@ -253,11 +274,13 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const localeVersion = React.useSyncExternalStore(strings.subscribe, strings.version)
     const [searching, setSearching] = React.useState(false)
     const [showSettings, setShowSettings] = React.useState(false)
+    const [selected, setSelected] = React.useState(null)
     const [query, setQuery] = React.useState('')
     const [lookup, setLookup] = React.useState({ key: '', matches: [], issue: null })
     const [finding, setFinding] = React.useState(false)
     const [sort, setSort] = React.useState('manual')
     const queryRef = React.useRef(null)
+    const listRef = React.useRef(null)
     const { prefs, cached, live, issues, loading, lastChecked, error, stats } = state
 
     React.useEffect(() => {
@@ -307,17 +330,23 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       if (aPct == null || bPct == null) return Number(aPct == null) - Number(bPct == null)
       return sort === 'rise' ? bPct - aPct : aPct - bPct
     })
+    const breadth = summarizeQuotes(rows, cached)
+    const selectedRow = rows.find(row => row.id === selected) ?? null
+
+    React.useEffect(() => {
+      if (selected && !rows.some(row => row.id === selected)) setSelected(null)
+    }, [rows, selected])
+    React.useEffect(() => {
+      const target = tab.visible ? tab.navigation?.params?.symbol : null
+      if (!target) return
+      setSelected(target)
+      const node = listRef.current?.querySelector('[data-symbol="' + target + '"]')
+      node?.scrollIntoView({ block: 'nearest' })
+    }, [tab.visible, tab.navigation?.revision])
 
     const issue = issues[0] ?? null
     const failure = issue || error
-    const summary = lastChecked
-      ? t('foot.summary', { count: rows.length, time: displayTime(lastChecked) })
-      : t('foot.count', { count: rows.length })
     const footerTone = loading ? 'busy' : (failure ? 'warn' : 'idle')
-    const footerText = loading ? t('foot.loading')
-      : issue ? sourceName(issue.provider) + ' · ' + reasonText(issue.code)
-        : error ? error
-          : summary
 
     function add(row) {
       if (store.add(row)) {
@@ -341,7 +370,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
           h(IconButton, { name: 'refresh', label: t('action.refresh'), disabled: loading || !rows.length, onClick: () => void refresh() }),
           h(IconButton, { name: 'settings', label: t('action.settings'), active: showSettings, 'aria-expanded': showSettings, onClick: () => { setSearching(false); setShowSettings(!showSettings) } }))),
       showSettings
-        ? h(SettingsView, { prefs, cached, stats, store, onDone: () => setShowSettings(false) })
+        ? h('div', { className: 'sw-settings-scroll' }, h(SettingsView, { prefs, cached, stats, store, onDone: () => setShowSettings(false) }))
         : h(React.Fragment, null,
           searching && h('div', { className: 'sw-card' },
             h('form', { className: 'sw-search', role: 'search', onSubmit: e => { e.preventDefault(); const first = [...candidates.values()].find(row => !watched.has(row.id)); if (first) add(first) } },
@@ -357,26 +386,38 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             candidates.size > 0 && h('ul', { className: 'sw-results' }, [...candidates.values()].map(row =>
               h('li', { key: row.id }, h('button', { type: 'button', onClick: () => add(row), disabled: watched.has(row.id) },
                 h('span', null, row.name || row.id), h('small', null, watched.has(row.id) ? t('search.added') : row.id), icon('plus')))))),
+          h(BreadthSummary, { breadth }),
           rows.length > 0 && h('div', { className: 'sw-columns' },
             h('span', null, t('columns.name')), h('span', null, t('columns.price')), h('span', null, t('columns.change'))),
-          rows.length > 0 ? h('ul', { className: 'sw-list', 'aria-label': t('list.label') }, rows.map(row => h(QuoteRow, {
-            key: row.id, row, quote: cached[row.id],
-            status: quoteStatus(row, cached[row.id], live[row.id], lastChecked ?? Date.now(), prefs.settings.interval),
-            position: position.get(row.id), length: rows.length, pinned: row.id === prefs.pinned,
-            onTicker: prefs.ticker.includes(row.id),
-            reveal: tab.visible && tab.navigation?.params?.symbol === row.id ? tab.navigation.revision : undefined,
+          h('div', { className: 'sw-list-wrap', ref: listRef },
+            rows.length > 0
+              ? h('ul', { className: 'sw-list', 'aria-label': t('list.label') }, rows.map(row => h(QuoteRow, {
+                key: row.id, row, quote: cached[row.id],
+                status: quoteStatus(row, cached[row.id], live[row.id], lastChecked ?? Date.now(), prefs.settings.interval),
+                selected: row.id === selected,
+                onSelect: id => setSelected(id),
+                localeVersion,
+              })))
+              : h('div', { className: 'sw-empty' },
+                h('span', { className: 'sw-empty-icon' }, icon('chart')),
+                h('h3', null, t('empty.title')),
+                h('p', null, t('empty.body')),
+                h('div', { className: 'sw-seeds' }, SEEDS.map(row => h('button', {
+                  key: row.id, className: 'sw-pick', type: 'button', onClick: () => add(row),
+                }, h('span', null, row.name), icon('plus')))))),
+          h('div', { className: 'sw-foot', role: 'status', 'data-tone': footerTone },
+            h('span', null, t('foot.count', { count: rows.length })),
+            h('span', { title: failure?.detail || error || undefined },
+              loading ? t('foot.loading')
+                : issue ? sourceName(issue.provider) + ' · ' + reasonText(issue.code)
+                  : error || t('foot.checked', { time: lastChecked ? displayClockSeconds(lastChecked) : '—' }))),
+          selectedRow && h(Detail, {
+            row: selectedRow, quote: cached[selectedRow.id],
+            pinned: selectedRow.id === prefs.pinned,
+            position: position.get(selectedRow.id), length: rows.length,
+            onTicker: prefs.ticker.includes(selectedRow.id),
             store, localeVersion,
+            onClose: () => setSelected(null),
           })))
-            : h('div', { className: 'sw-empty' },
-              h('span', { className: 'sw-empty-icon' }, icon('chart')),
-              h('h3', null, t('empty.title')),
-              h('p', null, t('empty.body')),
-              h('div', { className: 'sw-seeds' }, SEEDS.map(row => h('button', {
-                key: row.id, className: 'sw-pick', type: 'button', onClick: () => add(row),
-              }, h('span', null, row.name), icon('plus')))))),
-      rows.length > 0 && h('div', {
-        className: 'sw-foot', role: 'status', 'data-tone': footerTone,
-        title: (issue?.detail || error) ? String(issue?.detail || error) : undefined,
-      }, footerText))
   }
 }
