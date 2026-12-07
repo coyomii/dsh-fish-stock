@@ -136,15 +136,15 @@
 /* Bottom sheet for the selected stock. */
 .sw-detail {
   flex: 0 0 auto; max-height: 46%; overflow-y: auto;
-  padding-block: 10px 12px; border-top: 1px solid var(--sw-line);
+  padding-block: 12px 14px; border-top: 1px solid var(--sw-line);
   background: var(--sw-paper);
 }
 .sw-detail-head { display: flex; align-items: center; gap: 8px; }
-.sw-detail-name { font-size: 15px; font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sw-detail-name { font-size: 16px; font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sw-badge {
   display: inline-flex; align-items: center; gap: 3px; flex: none;
-  padding: 1px 6px; border-radius: 999px; font-size: 10.5px;
-  color: var(--sw-accent); background: color-mix(in srgb, var(--sw-accent) 12%, transparent);
+  padding: 1px 7px; border-radius: 999px; font-size: 10.5px;
+  color: var(--sw-fg); background: color-mix(in srgb, currentColor 9%, transparent);
 }
 .sw-badge svg { width: 11px; height: 11px; }
 .sw-detail-actions { display: flex; align-items: center; gap: 2px; margin-inline-start: auto; flex: none; }
@@ -157,8 +157,9 @@
 .sw-close { font-size: 15px; }
 .sw-more:hover, .sw-more[aria-expanded="true"], .sw-close:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
 .sw-facts { display: grid; grid-template-columns: 1fr 1fr; margin-top: 6px; }
-.sw-fact { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 0; font-size: 12px; font-variant-numeric: tabular-nums; }
-.sw-fact:nth-child(even) { border-inline-start: 1px solid var(--sw-line); padding-inline-start: 10px; }
+.sw-fact { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 7px 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.sw-fact:nth-child(odd) { padding-inline-end: 12px; }
+.sw-fact:nth-child(even) { border-inline-start: 1px solid var(--sw-line); padding-inline-start: 12px; }
 .sw-fact:nth-child(n+3) { border-top: 1px solid var(--sw-line); }
 .sw-fact dt { color: var(--sw-muted); }
 .sw-fact dd { font-weight: 620; text-align: end; }

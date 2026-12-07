@@ -2,7 +2,7 @@ import React from 'react'
 import { direction, displayPct, displayTime, displayValue, INTERVALS, SEEDS, symbol } from '../shared/model.js'
 import { displayClockSeconds, fullClock } from '../shared/time.js'
 import { strings, t } from './strings.js'
-import { quoteStatus, sameSession, shouldFlash, statusKind, statusText, summarizeQuotes } from './view.js'
+import { quoteStatus, quoteTimeLabel, sameSession, shouldFlash, statusKind, statusText, summarizeQuotes } from './view.js'
 import stylesheet from './panel.css'
 
 const h = React.createElement
@@ -188,8 +188,10 @@ function Detail({ row, quote, pinned, position, length, onTicker, store, onClose
       facts.map(([label, value], index) => h('div', { key: index, className: 'sw-fact' },
         h('dt', null, label), h('dd', null, value)))),
     h('div', { className: 'sw-detail-times' },
-      h('p', null, t('row.quote', { time: fullTime(quote?.quoteAt) }) + (quote ? ' · ' + sourceName(quote.provider) : '')),
-      h('p', null, t('row.fetched', { time: fullTime(quote?.fetchedAt) }))),
+      h('p', { title: t('row.timeTitle', { time: fullTime(quote?.quoteAt) }) },
+        t('row.quote', { time: quoteTimeLabel(quote?.quoteAt) }) + (quote ? ' · ' + sourceName(quote.provider) : '')),
+      h('p', { title: t('row.timeTitle', { time: fullTime(quote?.fetchedAt) }) },
+        t('row.fetched', { time: quoteTimeLabel(quote?.fetchedAt) }))),
     confirm && h('div', { className: 'sw-confirm', role: 'group' }, h('span', null, t('row.confirm')),
       h('button', { type: 'button', className: 'sw-text', onClick: () => setConfirm(false) }, t('action.cancel')),
       h('button', {

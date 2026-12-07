@@ -4,7 +4,7 @@ import { MAX_SYMBOLS, symbol } from '../src/shared/model.js'
 import { createQuoteService } from '../src/host/service.js'
 import { MARKET_FEEDS, FEED_NAMES } from '../src/host/providers.js'
 import { createStore, parseImport, PREFS, STATS } from '../src/client/state.js'
-import { quoteStatus, sameSession, shouldFlash, summarizeQuotes } from '../src/client/view.js'
+import { quoteStatus, quoteTimeLabel, sameSession, shouldFlash, summarizeQuotes } from '../src/client/view.js'
 
 const time = Date.parse('2026-12-04T10:30:00+08:00')
 const duringSession = changedAt => changedAt
@@ -63,6 +63,13 @@ test('a change from an earlier session is not presented as today\'s', () => {
   assert.equal(sameSession(beforeOpen, beforeOpen), true)
   assert.equal(sameSession(Date.parse('2026-12-07T00:30:00+08:00'), Date.parse('2026-12-06T23:30:00+08:00')), false)
   assert.equal(sameSession(NaN, beforeOpen), false)
+})
+
+test('quote times stay short for today and carry the date for an older session', () => {
+  const now = Date.parse('2026-12-07T10:18:42+08:00')
+  assert.equal(quoteTimeLabel(Date.parse('2026-12-07T10:18:33+08:00'), now), '10:18:33')
+  assert.equal(quoteTimeLabel(Date.parse('2026-12-04T15:00:00+08:00'), now), '12/04 15:00:00')
+  assert.equal(quoteTimeLabel(NaN, now), '—')
 })
 
 test('import accepts an exported document, a bare array or a code list', () => {

@@ -4,6 +4,7 @@
  * `node --test` cover them without a DOM or a React copy.
  */
 import { marketWindow } from '../host/market-clock.js'
+import { displayClockSeconds } from '../shared/time.js'
 import { t } from './strings.js'
 
 /**
@@ -41,6 +42,16 @@ export const tradingDate = ms => Number.isFinite(ms) ? sessionDate.format(new Da
 export function sameSession(quoteAt, now) {
   if (!Number.isFinite(quoteAt)) return false
   return tradingDate(quoteAt) === tradingDate(now)
+}
+
+/**
+ * Short clock for a quote line: `HH:mm:ss` for today, `MM/DD HH:mm:ss` for an
+ * earlier session so a cached quote cannot pass for a fresh one.
+ */
+export function quoteTimeLabel(ms, now = Date.now()) {
+  if (!Number.isFinite(ms)) return '—'
+  const clock = displayClockSeconds(ms)
+  return tradingDate(ms) === tradingDate(now) ? clock : tradingDate(ms).slice(5).replace('-', '/') + ' ' + clock
 }
 
 /** Problems warn or error; ordinary session states stay quiet. */
