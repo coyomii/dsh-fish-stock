@@ -1,4 +1,5 @@
 import { cleanName, moves, symbol } from '../shared/model.js'
+import { isAuction } from './market-clock.js'
 
 const ENDPOINTS = {
   sina: 'https://hq.sinajs.cn/list=',
@@ -49,8 +50,15 @@ export function parseSina(body, fetchedAt) {
     const f = match[2].split(',')
     // One truncated or vendor-specific row must not poison the whole batch.
     if (!tick || f.length < 4) return []
-    return [record(tick.id, f[0], positive(f[3]), positive(f[2]), positive(f[1]),
-      quoteTime(f[30] + ' ' + f[31]), 'sina', fetchedAt, f[32] === '03')]
+    const at = quoteTime(f[30] + ' ' + f[31])
+    const last = positive(f[3])
+    // During the call auction Sina keeps the last price at 0 and publishes the
+    // indicative price in the bid/ask book; after the match it moves to 今开.
+    const indicative = last === null && isAuction(tick.market, at)
+      ? positive(f[6]) ?? positive(f[7]) ?? positive(f[1])
+      : null
+    return [record(tick.id, f[0], last ?? indicative, positive(f[2]), positive(f[1]),
+      at, 'sina', fetchedAt, f[32] === '03')]
   })
 }
 

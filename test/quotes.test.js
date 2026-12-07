@@ -47,6 +47,26 @@ test('Sina handles multiple lines, dates, no-trade rows and an empty response', 
   assert.throws(() => parseSina('<html>unavailable</html>', time), { code: 'format' })
 })
 
+test('Sina reads the indicative auction price from the bid book before the open', () => {
+  const fields = Array(33).fill('')
+  Object.assign(fields, { 0: '原尚股份', 1: '0.000', 2: '21.060', 3: '0.000', 6: '20.200', 7: '20.200', 30: '2026-12-07', 31: '09:20:28' })
+  const line = text => 'var hq_str_sh603813="' + fields.join(',') + '";'
+  const during = parseSina(line(), Date.parse('2026-12-07T09:20:30+08:00'))[0]
+  assert.equal(during.last, 20.2)
+  assert.equal(during.previousClose, 21.06)
+  assert.ok(Math.abs(during.changePct + 4.0845) < 0.001)
+
+  // Once matched, the auction result appears as 今开; the book may be empty.
+  fields[6] = '0.000'
+  fields[7] = '0.000'
+  fields[1] = '20.200'
+  assert.equal(parseSina(line(), Date.parse('2026-12-07T09:26:00+08:00'))[0].last, 20.2)
+
+  // Outside the auction a zero last price stays unknown instead of showing a bid.
+  fields[1] = '0.000'
+  assert.equal(parseSina(line(), Date.parse('2026-12-07T10:00:00+08:00'))[0].last, null)
+})
+
 test('Tencent parses indexed quote fields and isolates missing codes', () => {
   const fields = []
   fields[1] = '腾讯控股'

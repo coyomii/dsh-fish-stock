@@ -61,7 +61,10 @@ export function apply(ctx) {
     const ids = currentIds()
     if (disposed || document.hidden || !ids.length) return
     const now = Date.now()
-    const marketOpen = ids.some(id => marketWindow(id.slice(0, 2), now) === 'scheduled')
+    const marketOpen = ids.some(id => {
+      const window = marketWindow(id.slice(0, 2), now)
+      return window === 'scheduled' || window === 'auction'
+    })
     timer = setTimeout(() => void run(), marketOpen ? prefs.settings.interval * 1000 : 120_000)
   }
 
