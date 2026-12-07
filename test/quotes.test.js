@@ -221,8 +221,8 @@ test('the header reserves room for an overflow button and shows at most three qu
 
 test('chip width follows its label so short names are not clipped', () => {
   assert.equal(chipWidth('茅台', '-0.50%'), 104)
-  assert.equal(chipWidth('上证指数', '0.00%'), 107)
-  assert.equal(chipWidth('贵州茅台', '-9.15%'), 113)
-  assert.equal(chipWidth('一个特别特别长的股票名称', '0.00%'), 126)
+  assert.equal(chipWidth('上证指数', '0.00%'), 112)
+  assert.equal(chipWidth('贵州茅台', '-9.15%'), 118)
+  assert.equal(chipWidth('一个特别特别长的股票名称', '0.00%'), 150)
   assert.ok(chipWidth('腾讯控股', '-0.59%') > chipWidth('茅台', '-0.59%'))
 })

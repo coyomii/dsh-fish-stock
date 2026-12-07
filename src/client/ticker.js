@@ -76,15 +76,24 @@ const label = (row, quote) => quote?.name || row.name || row.id
  * name keeps its room without a separate text badge.
  */
 const TickerChip = React.memo(function TickerChip(
-  { row, quote, live, interval, width, fluid, openStock, onContextMenu, onUnpin, registerChip, localeVersion },
+  { row, quote, live, interval, width, fluid, openStock, onContextMenu, onUnpin, registerChip, onOverflow, localeVersion },
 ) {
   const flash = useFlash(quote?.last)
   const name = label(row, quote)
   const pct = displayPct(quote?.changePct)
   const status = quoteStatus(row, quote, live, Date.now(), interval)
   const side = direction(quote?.changePct)
+  const nameRef = React.useRef(null)
   const summary = [name, pct, status && statusText(status), quote?.quoteAt != null ? t('ticker.quoteTime', { time: fullTime(quote.quoteAt) }) : null]
     .filter(Boolean).join('，')
+  // Self-correction: if the measured width still clips the name (font metrics
+  // differ from the canvas estimate), ask for exactly the missing pixels.
+  React.useLayoutEffect(() => {
+    const node = nameRef.current
+    if (fluid || !node) return
+    const missing = node.scrollWidth - node.clientWidth
+    if (missing > 0) onOverflow(row.id, missing + 2)
+  }, [fluid, row.id, quote, width, localeVersion, onOverflow])
   return h('div', {
     className: 'sw-ticker-chip', 'data-flash': flash || undefined, 'data-side': side,
     style: fluid ? undefined : { width: width + 'px' },
@@ -105,7 +114,7 @@ const TickerChip = React.memo(function TickerChip(
     onClick: () => openStock(row.id),
     onContextMenu: event => onContextMenu(row, event),
   },
-  h('span', { className: 'sw-ticker-name' }, name),
+  h('span', { className: 'sw-ticker-name', ref: nameRef }, name),
   h('span', { className: 'sw-ticker-pct', 'data-side': side }, pct)))
 }, (previous, next) => previous.quote === next.quote
   && previous.live === next.live
@@ -114,6 +123,7 @@ const TickerChip = React.memo(function TickerChip(
   && previous.fluid === next.fluid
   && previous.row === next.row
   && previous.localeVersion === next.localeVersion
+  && previous.onOverflow === next.onOverflow
   && previous.openStock === next.openStock)
 
 function TickerMenu({ anchor, name, onClose, onOpen, onUnpin, onRemove }) {
@@ -176,12 +186,16 @@ function TickerMenu({ anchor, name, onClose, onOpen, onUnpin, onRemove }) {
 function TickerStrip({ layout, state, rows, openStock, store, localeVersion }) {
   const [expanded, setExpanded] = React.useState(false)
   const [menu, setMenu] = React.useState(null)
+  const [extra, setExtra] = React.useState({})
   const menuSymbol = React.useRef(null)
   const chips = React.useRef(new Map())
   const root = React.useRef(null)
   const trigger = React.useRef(null)
   const { cached, live, prefs, issues } = state
-  const widths = rows.map(row => chipWidth(label(row, cached[row.id]), displayPct(cached[row.id]?.changePct)))
+  const fontFamily = React.useMemo(() => {
+    try { return getComputedStyle(document.body).fontFamily || undefined } catch { return undefined }
+  }, [])
+  const widths = rows.map(row => chipWidth(label(row, cached[row.id]), displayPct(cached[row.id]?.changePct), fontFamily) + (extra[row.id] ?? 0))
   const widthById = new Map(rows.map((row, index) => [row.id, widths[index]]))
   const count = visibleTickerCount(widths, layout.width)
   const visible = rows.slice(0, count)
@@ -228,6 +242,14 @@ function TickerStrip({ layout, state, rows, openStock, store, localeVersion }) {
     else chips.current.delete(id)
   }, [])
 
+  const grow = React.useCallback((id, px) => {
+    setExtra(previous => {
+      const current = previous[id] ?? 0
+      if (current >= 80) return previous
+      return { ...previous, [id]: Math.min(80, current + px) }
+    })
+  }, [])
+
   const chip = (row, fluid) => h(TickerChip, {
     key: row.id,
     row,
@@ -240,6 +262,7 @@ function TickerStrip({ layout, state, rows, openStock, store, localeVersion }) {
     onContextMenu: openMenu,
     onUnpin: id => store.toggleTicker(id),
     registerChip,
+    onOverflow: grow,
     localeVersion,
   })
 

@@ -1,24 +1,52 @@
 export const CHIP_MIN = 104
-export const CHIP_MAX = 126
+export const CHIP_MAX = 150
 export const MORE_WIDTH = 46
 export const GAP = 6
 export const MAX_VISIBLE = 3
 
-/** Approximate advance width of one character at the chip's font size. */
-function textWidth(text) {
-  let width = 0
-  for (const char of String(text ?? '')) {
-    width += /[\u2e80-\u9fff\uff00-\uffef]/.test(char) ? 11 : 6.2
+const NAME_FONT = 400
+const PCT_FONT = 650
+
+let canvasContext
+let canvasFont
+
+/** Exact text advance width for the chip font, when a DOM is available. */
+function measureText(text, weight, family) {
+  const value = String(text ?? '')
+  if (typeof document !== 'undefined') {
+    try {
+      if (!canvasContext) {
+        const canvas = document.createElement('canvas')
+        canvasContext = canvas.getContext('2d')
+      }
+      const font = weight + ' 11px ' + (family || 'system-ui, sans-serif')
+      if (canvasContext && font !== canvasFont) {
+        canvasContext.font = font
+        canvasFont = font
+      }
+      if (canvasContext) {
+        const width = canvasContext.measureText(value).width
+        if (Number.isFinite(width) && width > 0) return Math.ceil(width)
+      }
+    } catch {
+      // Fall through to the character estimate (no canvas in this context).
+    }
   }
-  return width
+  let width = 0
+  for (const char of value) width += /[\u2e80-\u9fff\uff00-\uffef]/.test(char) ? 11 : 6.2
+  return Math.round(width)
 }
 
 /**
- * Chip width follows its label so a four-character name fits without an
- * ellipsis; the bounds keep a row of chips scannable.
+ * Chip width from the measured label rather than a character-count guess: a
+ * four-character name must not lose a character to the status dot or the
+ * percentage. `family` is the resolved page font, so the estimate matches the
+ * font the chip actually renders with.
  */
-export function chipWidth(name, pct) {
-  const wanted = 32 + textWidth(name) + textWidth(pct)
+export function chipWidth(name, pct, family) {
+  // 34px is the chip chrome (padding 14 + status slot 12 + two 4px gaps); the
+  // extra 3px absorbs canvas-vs-layout rounding so the name never sheds a glyph.
+  const wanted = 37 + measureText(name, NAME_FONT, family) + measureText(pct, PCT_FONT, family)
   return Math.round(Math.max(CHIP_MIN, Math.min(CHIP_MAX, wanted)))
 }
 
