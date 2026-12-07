@@ -47,6 +47,13 @@ test('the session boundary is not treated as a stale quote', () => {
   assert.equal(quoteStatus(item, quote(101, Date.parse('2026-12-04T14:59:00+08:00')), 'ready', beforeClose, 10), 'closed')
 })
 
+test('a quote cached across the close reads as a closed market, not as stale data', () => {
+  const beforeOpen = Date.parse('2026-12-07T09:02:00+08:00')
+  assert.equal(quoteStatus(item, quote(101), undefined, beforeOpen, 10), 'closed')
+  const duringSession = Date.parse('2026-12-07T10:30:00+08:00')
+  assert.equal(quoteStatus(item, quote(101), undefined, duringSession, 10), 'cached')
+})
+
 test('import accepts an exported document, a bare array or a code list', () => {
   assert.deepEqual(parseImport('["SH.600519","HK.00700"]'), ['SH.600519', 'HK.00700'])
   assert.deepEqual(parseImport('{"version":1,"rows":[{"id":"SH.600519","name":"x"}]}'), [{ id: 'SH.600519', name: 'x' }])

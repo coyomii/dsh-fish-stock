@@ -2,7 +2,7 @@ import React from 'react'
 import { direction, displayPct, displayTime, displayValue, INTERVALS, SEEDS, symbol } from '../shared/model.js'
 import { fullClock } from '../shared/time.js'
 import { strings, t } from './strings.js'
-import { quoteStatus, shouldFlash, statusText } from './view.js'
+import { quoteStatus, shouldFlash, statusKind, statusText } from './view.js'
 import stylesheet from './panel.css'
 
 export { quoteStatus, statusText } from './view.js'
@@ -41,15 +41,9 @@ const REASON_KEYS = {
 const sourceName = provider => SOURCE_KEYS[provider] ? t(SOURCE_KEYS[provider]) : provider
 const reasonText = code => REASON_KEYS[code] ? t(REASON_KEYS[code]) : code
 
-/** Problems warn or error; ordinary session states stay quiet. */
-const STATUS_KIND = {
-  halted: 'warn', cached: 'muted', sourceError: 'error', noTrade: 'muted', pending: 'muted',
-  closed: 'muted', break: 'muted', unknownTime: 'muted', stale: 'warn',
-}
-
 function StatusBadge({ token }) {
   if (!token) return null
-  return h('span', { className: 'sw-status', 'data-kind': STATUS_KIND[token] || 'muted' },
+  return h('span', { className: 'sw-status', 'data-kind': statusKind(token) },
     h('span', { className: 'sw-status-dot', 'aria-hidden': true }), statusText(token))
 }
 

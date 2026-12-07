@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom'
 import { direction, displayPct } from '../shared/model.js'
 import { fullTime, useFlash } from './panel.js'
 import { strings, t } from './strings.js'
-import { quoteStatus, statusText } from './view.js'
-import { CHIP_WIDTH, MORE_WIDTH, GAP, visibleTickerCount } from './ticker-layout.js'
+import { quoteStatus, statusKind, statusText } from './view.js'
+import { chipWidth, MORE_WIDTH, GAP, visibleTickerCount } from './ticker-layout.js'
 import stylesheet from './ticker.css'
 
 const h = React.createElement
@@ -68,35 +68,50 @@ function useTickerLayout(sessionId, enabled) {
   return layout
 }
 
-/** One pinned quote: the chip itself plus its hover-only unpin control. */
+const label = (row, quote) => quote?.name || row.name || row.id
+
+/**
+ * One pinned quote. The leading slot doubles as the status indicator and the
+ * unpin control: the dot turns into a `×` on hover or keyboard focus, so the
+ * name keeps its room without a separate text badge.
+ */
 const TickerChip = React.memo(function TickerChip(
-  { row, quote, live, interval, openStock, onContextMenu, onUnpin, registerChip, localeVersion },
+  { row, quote, live, interval, width, fluid, openStock, onContextMenu, onUnpin, registerChip, localeVersion },
 ) {
   const flash = useFlash(quote?.last)
-  const name = quote?.name || row.name || row.id
+  const name = label(row, quote)
   const pct = displayPct(quote?.changePct)
   const status = quoteStatus(row, quote, live, Date.now(), interval)
-  const old = status === 'cached' || status === 'stale'
-  const label = [name, pct, status && statusText(status), quote?.quoteAt != null ? t('ticker.quoteTime', { time: fullTime(quote.quoteAt) }) : null]
+  const side = direction(quote?.changePct)
+  const summary = [name, pct, status && statusText(status), quote?.quoteAt != null ? t('ticker.quoteTime', { time: fullTime(quote.quoteAt) }) : null]
     .filter(Boolean).join('，')
-  return h('div', { className: 'sw-ticker-chip', 'data-flash': flash || undefined, 'data-side': direction(quote?.changePct) },
-    h('button', {
-      type: 'button', className: 'sw-ticker-stock', 'data-ticker-symbol': row.id,
-      title: label, 'aria-label': label,
-      ref: node => registerChip(row.id, node),
-      onClick: () => openStock(row.id),
-      onContextMenu: event => onContextMenu(row, event),
-    },
-    h('span', { className: 'sw-ticker-name' }, name),
-    old && h('span', { className: 'sw-ticker-cache' }, t('status.cached')),
-    h('span', { className: 'sw-ticker-pct', 'data-side': direction(quote?.changePct) }, pct)),
-    h('button', {
-      type: 'button', className: 'sw-ticker-unpin', title: t('menu.unpin'), 'aria-label': t('menu.unpin') + ' ' + name,
-      onClick: event => { event.stopPropagation(); onUnpin(row.id) },
-    }, '×'))
+  return h('div', {
+    className: 'sw-ticker-chip', 'data-flash': flash || undefined, 'data-side': side,
+    style: fluid ? undefined : { width: width + 'px' },
+  },
+  h('button', {
+    type: 'button', className: 'sw-ticker-flag', 'data-kind': status ? statusKind(status) : 'none',
+    title: status ? statusText(status) + ' · ' + t('menu.unpin') : t('menu.unpin'),
+    'aria-label': (status ? statusText(status) + '，' : '') + t('menu.unpin') + ' ' + name,
+    onClick: event => { event.stopPropagation(); onUnpin(row.id) },
+    onContextMenu: event => onContextMenu(row, event),
+  },
+  h('span', { className: 'sw-ticker-dot', 'aria-hidden': true }),
+  h('span', { className: 'sw-ticker-x', 'aria-hidden': true }, '×')),
+  h('button', {
+    type: 'button', className: 'sw-ticker-open', 'data-ticker-symbol': row.id,
+    title: summary, 'aria-label': summary,
+    ref: node => registerChip(row.id, node),
+    onClick: () => openStock(row.id),
+    onContextMenu: event => onContextMenu(row, event),
+  },
+  h('span', { className: 'sw-ticker-name' }, name),
+  h('span', { className: 'sw-ticker-pct', 'data-side': side }, pct)))
 }, (previous, next) => previous.quote === next.quote
   && previous.live === next.live
   && previous.interval === next.interval
+  && previous.width === next.width
+  && previous.fluid === next.fluid
   && previous.row === next.row
   && previous.localeVersion === next.localeVersion
   && previous.openStock === next.openStock)
@@ -143,10 +158,10 @@ function TickerMenu({ anchor, name, onClose, onOpen, onUnpin, onRemove }) {
     }
   }, [onClose])
 
-  const item = (label, action, danger) => h('button', {
+  const item = (text, action, danger) => h('button', {
     type: 'button', role: 'menuitem', className: 'sw-ticker-menu-item', 'data-danger': danger || undefined,
     onClick: action,
-  }, label)
+  }, text)
 
   return h('div', {
     className: 'sw-ticker-menu', role: 'menu', ref: root, 'aria-label': t('menu.label', { name }),
@@ -166,7 +181,9 @@ function TickerStrip({ layout, state, rows, openStock, store, localeVersion }) {
   const root = React.useRef(null)
   const trigger = React.useRef(null)
   const { cached, live, prefs, issues } = state
-  const count = visibleTickerCount(rows.length, layout.width)
+  const widths = rows.map(row => chipWidth(label(row, cached[row.id]), displayPct(cached[row.id]?.changePct)))
+  const widthById = new Map(rows.map((row, index) => [row.id, widths[index]]))
+  const count = visibleTickerCount(widths, layout.width)
   const visible = rows.slice(0, count)
   const overflow = rows.slice(count)
   const menuId = React.useId()
@@ -211,12 +228,14 @@ function TickerStrip({ layout, state, rows, openStock, store, localeVersion }) {
     else chips.current.delete(id)
   }, [])
 
-  const chip = row => h(TickerChip, {
+  const chip = (row, fluid) => h(TickerChip, {
     key: row.id,
     row,
     quote: cached[row.id],
     live: hostDown ? 'provider-error' : live[row.id],
     interval: prefs.settings.interval,
+    width: widthById.get(row.id) ?? 110,
+    fluid: Boolean(fluid),
     openStock: id => { setExpanded(false); openStock(id) },
     onContextMenu: openMenu,
     onUnpin: id => store.toggleTicker(id),
@@ -224,23 +243,24 @@ function TickerStrip({ layout, state, rows, openStock, store, localeVersion }) {
     localeVersion,
   })
 
-  const hiddenNames = overflow.map(row => cached[row.id]?.name || row.name || row.id).join('、')
+  const hiddenNames = overflow.map(row => label(row, cached[row.id])).join('、')
 
   return h('div', {
     className: 'sw-ticker', 'data-stock-watch-ticker': '', 'data-inline': layout.inline || undefined,
     'data-up-color': prefs.settings.upColor, role: 'group', 'aria-label': t('ticker.group'), ref: root,
-    style: { '--sw-chip-width': CHIP_WIDTH + 'px', '--sw-more-width': MORE_WIDTH + 'px', '--sw-chip-gap': GAP + 'px' },
+    style: { '--sw-more-width': MORE_WIDTH + 'px', '--sw-chip-gap': GAP + 'px' },
     onContextMenu: event => event.preventDefault(),
-  }, h('style', null, stylesheet), visible.map(chip),
+  }, h('style', null, stylesheet), visible.map(row => chip(row, false)),
   overflow.length > 0 && h('button', {
     type: 'button', className: 'sw-ticker-more', ref: trigger, 'aria-controls': expanded ? menuId : undefined,
     'aria-expanded': expanded, 'aria-label': t('ticker.more', { count: overflow.length }), title: hiddenNames,
     onClick: () => setExpanded(!expanded),
   }, '+' + overflow.length),
-  expanded && overflow.length > 0 && h('div', { className: 'sw-ticker-popup', id: menuId }, overflow.map(chip)),
+  expanded && overflow.length > 0 && h('div', { className: 'sw-ticker-popup', id: menuId },
+    overflow.map(row => chip(row, true))),
   menu && createPortal(h(TickerMenu, {
     anchor: menu,
-    name: cached[menu.id]?.name || rows.find(row => row.id === menu.id)?.name || menu.id,
+    name: label(rows.find(row => row.id === menu.id) ?? { id: menu.id }, cached[menu.id]),
     onClose: closeMenu,
     onOpen: () => { const id = menu.id; setMenu(null); openStock(id) },
     onUnpin: () => { store.toggleTicker(menu.id); setMenu(null) },

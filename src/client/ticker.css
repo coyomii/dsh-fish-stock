@@ -38,13 +38,12 @@
   --sw-ticker-green: #74dcad;
 }
 
-.sw-ticker-stock, .sw-ticker-more {
+.sw-ticker-chip, .sw-ticker-more {
   box-sizing: border-box;
   display: flex;
   min-width: 0;
   align-items: center;
   gap: 4px;
-  padding: 0 6px;
   height: 26px;
   border: 1px solid var(--sw-ticker-edge);
   border-radius: 13px;
@@ -54,47 +53,57 @@
   font-size: 11px;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
+}
+.sw-ticker-chip { flex: none; padding: 0 8px 0 6px; }
+.sw-ticker-more { width: var(--sw-more-width); flex: none; justify-content: center; padding: 0 6px; cursor: pointer; }
+
+.sw-ticker-open {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
   cursor: pointer;
+  text-align: start;
 }
 
-.sw-ticker-chip { position: relative; width: var(--sw-chip-width); flex: none; }
-.sw-ticker-chip .sw-ticker-stock { width: 100%; padding-inline-end: 17px; }
-.sw-ticker-more { width: var(--sw-more-width); flex: none; justify-content: center; }
-
-.sw-ticker-unpin {
-  position: absolute;
-  inset-inline-end: 3px;
-  top: 50%;
-  transform: translateY(-50%);
+.sw-ticker-flag {
   display: grid;
   place-items: center;
-  width: 16px;
-  height: 16px;
+  flex: none;
+  width: 12px;
+  height: 12px;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--sw-ticker-muted, #52647a);
+  color: var(--sw-ticker-muted);
   font: inherit;
-  font-size: 12px;
-  line-height: 1;
   cursor: pointer;
-  opacity: 0;
-  pointer-events: none;
 }
-.sw-ticker-chip:hover .sw-ticker-unpin,
-.sw-ticker-chip:focus-within .sw-ticker-unpin { opacity: 1; pointer-events: auto; }
-.sw-ticker-unpin:hover { background: color-mix(in srgb, currentColor 18%, transparent); color: var(--sw-ticker-text); }
-.sw-ticker-unpin:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #3565b6); outline-offset: 1px; }
-@media (hover: none) { .sw-ticker-unpin { opacity: 1; pointer-events: auto; } }
+.sw-ticker-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.sw-ticker-flag[data-kind="none"] .sw-ticker-dot { opacity: .3; }
+.sw-ticker-flag[data-kind="warn"] { color: #a16207; }
+.sw-ticker-flag[data-kind="error"] { color: var(--sw-ticker-red); }
+.sw-ticker-x { display: none; font-size: 12px; line-height: 1; }
+.sw-ticker-chip:hover .sw-ticker-dot,
+.sw-ticker-chip:focus-within .sw-ticker-dot { display: none; }
+.sw-ticker-chip:hover .sw-ticker-x,
+.sw-ticker-chip:focus-within .sw-ticker-x { display: block; }
 
-.sw-ticker-chip[data-flash] .sw-ticker-stock { animation: sw-chip-flash .55s ease-out; }
+.sw-ticker-chip[data-flash] { animation: sw-chip-flash .55s ease-out; }
 @keyframes sw-chip-flash {
   from { box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary, #3565b6) 55%, transparent); }
   to { box-shadow: 0 0 0 2px transparent; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sw-ticker-chip[data-flash] .sw-ticker-stock { animation: none; }
+  .sw-ticker-chip[data-flash] { animation: none; }
 }
 .sw-ticker button:hover { border-color: var(--dsw-alias-brand-primary, #3565b6); }
 .sw-ticker button:focus-visible {
@@ -105,8 +114,7 @@
 .sw-ticker-pct { font-weight: 650; white-space: nowrap; }
 .sw-ticker-pct[data-side="up"] { color: var(--sw-ticker-up); }
 .sw-ticker-pct[data-side="down"] { color: var(--sw-ticker-down); }
-.sw-ticker-pct[data-side="flat"], .sw-ticker-cache { color: var(--sw-ticker-muted); }
-.sw-ticker-cache { font-size: 9px; white-space: nowrap; }
+.sw-ticker-pct[data-side="flat"] { color: var(--sw-ticker-muted); }
 
 .sw-ticker-popup {
   position: absolute;
@@ -123,8 +131,7 @@
   border-radius: 9px;
   box-shadow: 0 7px 19px #18243b23;
 }
-.sw-ticker-popup .sw-ticker-chip { width: 100%; }
-.sw-ticker-popup .sw-ticker-stock { width: 100%; height: 28px; border-radius: 5px; }
+.sw-ticker-popup .sw-ticker-chip { width: 100%; height: 30px; border-radius: 6px; }
 
 .sw-ticker-menu {
   position: fixed;

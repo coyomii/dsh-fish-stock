@@ -5,7 +5,7 @@ import { createProviders, FeedError, parseSina, parseTencent } from '../src/host
 import { marketWindow } from '../src/host/market-clock.js'
 import { createQuoteService } from '../src/host/service.js'
 import { createStore, PREFS } from '../src/client/state.js'
-import { quoteSymbols, visibleTickerCount } from '../src/client/ticker-layout.js'
+import { quoteSymbols, chipWidth, visibleTickerCount } from '../src/client/ticker-layout.js'
 
 const time = Date.parse('2026-12-04T10:27:11+08:00')
 const beijing = '2026-12-04T'
@@ -209,11 +209,20 @@ test('quote demand narrows to fixed symbols when the side panel is hidden', () =
 })
 
 test('the header reserves room for an overflow button and shows at most three quotes', () => {
-  assert.equal(visibleTickerCount(3, 342), 3)
-  assert.equal(visibleTickerCount(3, 341), 2)
-  assert.equal(visibleTickerCount(4, 387), 2)
-  assert.equal(visibleTickerCount(4, 394), 3)
-  assert.equal(visibleTickerCount(8, 900), 3)
-  assert.equal(visibleTickerCount(3, 65), 0)
-  assert.equal(visibleTickerCount(0, 350), 0)
+  const widths = count => Array.from({ length: count }, () => 110)
+  assert.equal(visibleTickerCount(widths(3), 342), 3)
+  assert.equal(visibleTickerCount(widths(3), 341), 2)
+  assert.equal(visibleTickerCount(widths(4), 387), 2)
+  assert.equal(visibleTickerCount(widths(4), 394), 3)
+  assert.equal(visibleTickerCount(widths(8), 900), 3)
+  assert.equal(visibleTickerCount(widths(3), 65), 0)
+  assert.equal(visibleTickerCount(widths(0), 350), 0)
+})
+
+test('chip width follows its label so short names are not clipped', () => {
+  assert.equal(chipWidth('茅台', '-0.50%'), 104)
+  assert.equal(chipWidth('上证指数', '0.00%'), 107)
+  assert.equal(chipWidth('贵州茅台', '-9.15%'), 113)
+  assert.equal(chipWidth('一个特别特别长的股票名称', '0.00%'), 126)
+  assert.ok(chipWidth('腾讯控股', '-0.59%') > chipWidth('茅台', '-0.59%'))
 })

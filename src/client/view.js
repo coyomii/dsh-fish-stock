@@ -15,14 +15,24 @@ export function quoteStatus(row, quote, state, changedAt, interval) {
   if (state === 'provider-error') return quote ? 'cached' : 'sourceError'
   if (state === 'no-quote') return quote ? 'cached' : 'noTrade'
   if (!quote) return 'pending'
-  if (!state) return 'cached'
+  // Session state explains a quote with no live answer better than "cached":
+  // before the open, yesterday's close is not stale data, it is a closed market.
   const windowState = marketWindow(row.market, changedAt)
   if (windowState === 'weekend' || windowState === 'outside') return 'closed'
   if (windowState === 'break') return 'break'
+  if (!state) return 'cached'
   if (quote.quoteAt == null) return 'unknownTime'
   if (changedAt - quote.quoteAt > Math.max(60_000, interval * 3000)) return 'stale'
   return null
 }
+
+/** Problems warn or error; ordinary session states stay quiet. */
+export const STATUS_KIND = {
+  halted: 'warn', cached: 'muted', sourceError: 'error', noTrade: 'muted', pending: 'muted',
+  closed: 'muted', break: 'muted', unknownTime: 'muted', stale: 'warn',
+}
+
+export const statusKind = token => STATUS_KIND[token] || 'muted'
 
 export const statusText = token => token ? t('status.' + token) : ''
 
