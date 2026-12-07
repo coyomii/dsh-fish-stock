@@ -4,26 +4,47 @@ import { direction, displayPct } from '../shared/model.js'
 import { fullTime, useFlash } from './panel.js'
 import { strings, t } from './strings.js'
 import { quoteStatus, sameSession, statusKind, statusText } from './view.js'
-import { chipWidth, MORE_WIDTH, GAP, visibleTickerCount } from './ticker-layout.js'
+import { chipWidth, gridLayout, rowsFor, CHIP_HEIGHT, GAP, MAX_COLUMNS } from './ticker-layout.js'
 import stylesheet from './ticker.css'
 
 const h = React.createElement
 const LEADING = '[data-conversation-header-leading]'
 const TICKER = '[data-stock-watch-ticker]'
 
-function locateTicker(header) {
-  const tabRow = header?.querySelector('[data-conversation-tabs]')?.parentElement
-  if (tabRow) {
-    const rect = tabRow.getBoundingClientRect()
-    const controls = [...tabRow.children].filter(child => !child.matches(TICKER))
-    const edge = Math.max(rect.left, ...controls
-      .map(child => child.getBoundingClientRect()).filter(box => box.top < rect.top + 25).map(box => box.right))
-    const width = Math.floor(rect.right - edge - 14)
-    if (width >= MORE_WIDTH) return { target: tabRow, width, inline: false }
+/**
+ * Where the strip may live: the header's right side, from just right of the
+ * tab-row controls to just left of the title-row buttons. The grid grows upward
+ * into the title row, so both limits matter.
+ */
+function measureLayout(header) {
+  if (!header) return null
+  const headerRect = header.getBoundingClientRect()
+  const tabRow = header.querySelector('[data-conversation-tabs]')?.parentElement
+  if (!tabRow) {
+    const title = header.querySelector('[data-conversation-header-corner]')?.parentElement
+    if (!title) return null
+    const box = title.getBoundingClientRect()
+    return {
+      inline: true, target: title, headerHeight: headerRect.height, headerBottom: headerRect.bottom,
+      available: Math.min(232, Math.floor(title.clientWidth * .55)),
+      rightOffset: Math.max(0, window.innerWidth - (box.right - 6)),
+    }
   }
-  // A new conversation has no view tabs. Use the available title row there.
-  const title = header?.querySelector('[data-conversation-header-corner]')?.parentElement
-  return title ? { target: title, width: Math.min(232, Math.floor(title.clientWidth * .55)), inline: true } : null
+  const rect = tabRow.getBoundingClientRect()
+  const controls = [...tabRow.children].filter(child => !child.matches(TICKER))
+  const edge = Math.max(rect.left, ...controls
+    .map(child => child.getBoundingClientRect()).filter(box => box.top < rect.top + 25).map(box => box.right))
+  const rightButtons = [...header.querySelectorAll('button')]
+    .filter(node => !tabRow.contains(node))
+    .map(node => node.getBoundingClientRect())
+    .filter(box => box.width > 0 && box.height > 0 && box.left > headerRect.left + headerRect.width / 2)
+  const rightLimit = rightButtons.length ? Math.min(...rightButtons.map(box => box.left)) - 8 : rect.right - 14
+  const leftLimit = edge + 12
+  return {
+    inline: false, target: tabRow, headerHeight: headerRect.height, headerBottom: headerRect.bottom,
+    available: Math.max(0, rightLimit - leftLimit),
+    rightOffset: Math.max(0, window.innerWidth - rightLimit),
+  }
 }
 
 function useTickerLayout(sessionId, enabled) {
@@ -39,19 +60,23 @@ function useTickerLayout(sessionId, enabled) {
     const observed = new Set()
     const resize = new ResizeObserver(() => measure(true))
     function measure(force) {
-      // Chat streaming mutates the DOM continuously; a measurement is a document
-      // query plus layout reads, so resize and header identity changes stay
-      // immediate while generic mutations are throttled.
       const started = performance.now()
       if (!force && started - measuredAt < 200) return
       measuredAt = started
       const leading = Array.from(document.querySelectorAll(LEADING)).find(node => node.closest('header')?.getClientRects().length)
       header = leading?.closest('header')
-      const next = locateTicker(header)
-      const targets = new Set([header, next?.target, ...Array.from(next?.target.children ?? []).filter(child => !child.matches(TICKER))].filter(Boolean))
+      const next = measureLayout(header)
+      const targets = new Set([header, next?.target, ...Array.from(next?.target?.children ?? []).filter(child => !child.matches(TICKER))].filter(Boolean))
       for (const node of observed) if (!targets.has(node)) { resize.unobserve(node); observed.delete(node) }
       for (const node of targets) if (!observed.has(node)) { resize.observe(node); observed.add(node) }
-      setLayout(old => old?.target === next?.target && old?.width === next?.width && old?.inline === next?.inline ? old : next)
+      setLayout(old => old
+        && old.inline === next?.inline
+        && old.target === next?.target
+        && old.available === next?.available
+        && old.headerHeight === next?.headerHeight
+        && Math.abs((old.headerBottom ?? 0) - (next?.headerBottom ?? 0)) < 1
+        && old.rightOffset === next?.rightOffset
+        ? old : next)
     }
     function queue() {
       cancelAnimationFrame(frame)
@@ -202,11 +227,18 @@ function TickerStrip({ layout, state, rows, openStock, store, localeVersion }) {
   }, [])
   const widths = rows.map(row => chipWidth(label(row, cached[row.id]), displayPct(cached[row.id]?.changePct), fontFamily) + (extra[row.id] ?? 0))
   const widthById = new Map(rows.map((row, index) => [row.id, widths[index]]))
-  const count = visibleTickerCount(widths, layout.width)
-  const visible = rows.slice(0, count)
-  const overflow = rows.slice(count)
+  const dims = layout.inline ? { rows: 1, height: CHIP_HEIGHT, gap: GAP } : rowsFor(layout.headerHeight)
+  const grid = gridLayout(widths, {
+    available: layout.available,
+    rows: layout.inline ? 1 : dims.rows,
+    gap: dims.gap,
+    columnsMax: MAX_COLUMNS,
+  })
+  const visible = rows.slice(0, grid.show)
+  const overflow = rows.slice(grid.show)
   const menuId = React.useId()
   const hostDown = issues.some(issue => issue.provider === 'host')
+  const gridHeight = grid.rows * dims.height + (grid.rows - 1) * dims.gap
 
   React.useEffect(() => {
     if (!expanded) return
@@ -272,14 +304,25 @@ function TickerStrip({ layout, state, rows, openStock, store, localeVersion }) {
   })
 
   const hiddenNames = overflow.map(row => label(row, cached[row.id])).join('、')
+  const inline = layout.inline
+  const style = inline
+    ? { '--sw-chip-height': dims.height + 'px', '--sw-chip-gap': dims.gap + 'px' }
+    : {
+        top: Math.round(layout.headerBottom - gridHeight - 6) + 'px',
+        right: Math.round(layout.rightOffset) + 'px',
+        gridTemplateColumns: 'repeat(' + grid.columns + ', max-content)',
+        gridTemplateRows: 'repeat(' + grid.rows + ', ' + dims.height + 'px)',
+        '--sw-chip-height': dims.height + 'px',
+        '--sw-chip-gap': dims.gap + 'px',
+      }
 
   return h('div', {
-    className: 'sw-ticker', 'data-stock-watch-ticker': '', 'data-inline': layout.inline || undefined,
+    className: 'sw-ticker', 'data-stock-watch-ticker': '', 'data-inline': inline || undefined,
     'data-up-color': prefs.settings.upColor, role: 'group', 'aria-label': t('ticker.group'), ref: root,
-    style: { '--sw-more-width': MORE_WIDTH + 'px', '--sw-chip-gap': GAP + 'px' },
+    style,
     onContextMenu: event => event.preventDefault(),
   }, h('style', null, stylesheet), visible.map(row => chip(row, false)),
-  overflow.length > 0 && h('button', {
+  grid.over && h('button', {
     type: 'button', className: 'sw-ticker-more', ref: trigger, 'aria-controls': expanded ? menuId : undefined,
     'aria-expanded': expanded, 'aria-label': t('ticker.more', { count: overflow.length }), title: hiddenNames,
     onClick: () => setExpanded(!expanded),
@@ -310,6 +353,7 @@ export function createTicker({ store, openStock, session, watchTicker }) {
     if (!watching) return null
     const byId = new Map(state.prefs.rows.map(row => [row.id, row]))
     const rows = state.prefs.ticker.map(id => byId.get(id)).filter(Boolean)
-    return createPortal(h(TickerStrip, { layout, state, rows, openStock, store, localeVersion }), layout.target)
+    const host = layout.inline ? layout.target : document.body
+    return createPortal(h(TickerStrip, { layout, state, rows, openStock, store, localeVersion }), host)
   }
 }
