@@ -7,20 +7,20 @@
   --sw-ticker-green: #137049;
   --sw-ticker-up: var(--sw-ticker-red);
   --sw-ticker-down: var(--sw-ticker-green);
-  position: absolute;
-  inset-inline-end: 0;
-  top: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--sw-chip-gap);
-  height: 26px;
-  z-index: 3;
+  position: fixed;
+  display: grid;
+  justify-content: end;
+  align-content: end;
+  gap: var(--sw-chip-gap, 6px);
+  z-index: 40;
   color: var(--sw-ticker-text);
   -webkit-app-region: no-drag;
 }
 
 .sw-ticker[data-inline] {
   position: relative;
+  display: flex;
+  align-items: center;
   margin-inline-start: auto;
   max-width: min(55%, 232px);
 }
@@ -44,7 +44,7 @@
   min-width: 0;
   align-items: center;
   gap: 4px;
-  height: 26px;
+  height: var(--sw-chip-height, 26px);
   border: 1px solid var(--sw-ticker-edge);
   border-radius: 13px;
   background: var(--sw-ticker-bg);
@@ -55,7 +55,7 @@
   font-variant-numeric: tabular-nums;
 }
 .sw-ticker-chip { flex: none; padding: 0 8px 0 6px; }
-.sw-ticker-more { width: var(--sw-more-width); flex: none; justify-content: center; padding: 0 6px; cursor: pointer; }
+.sw-ticker-more { width: 46px; flex: none; justify-content: center; padding: 0 6px; cursor: pointer; }
 
 .sw-ticker-open {
   display: flex;
