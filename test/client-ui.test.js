@@ -4,7 +4,7 @@ import { MAX_SYMBOLS, symbol } from '../src/shared/model.js'
 import { createQuoteService } from '../src/host/service.js'
 import { MARKET_FEEDS, FEED_NAMES } from '../src/host/providers.js'
 import { createStore, parseImport, PREFS, STATS } from '../src/client/state.js'
-import { quoteStatus, shouldFlash } from '../src/client/view.js'
+import { quoteStatus, sameSession, shouldFlash } from '../src/client/view.js'
 
 const time = Date.parse('2026-12-04T10:30:00+08:00')
 const duringSession = changedAt => changedAt
@@ -47,11 +47,22 @@ test('the session boundary is not treated as a stale quote', () => {
   assert.equal(quoteStatus(item, quote(101, Date.parse('2026-12-04T14:59:00+08:00')), 'ready', beforeClose, 10), 'closed')
 })
 
-test('a quote cached across the close reads as a closed market, not as stale data', () => {
+test('a quote carried across the close reports a closed market, not cached data', () => {
   const beforeOpen = Date.parse('2026-12-07T09:02:00+08:00')
   assert.equal(quoteStatus(item, quote(101), undefined, beforeOpen, 10), 'closed')
+  assert.equal(quoteStatus(item, quote(101), 'no-quote', beforeOpen, 10), 'closed')
+  assert.equal(quoteStatus(item, quote(101), 'provider-error', beforeOpen, 10), 'closed')
   const duringSession = Date.parse('2026-12-07T10:30:00+08:00')
   assert.equal(quoteStatus(item, quote(101), undefined, duringSession, 10), 'cached')
+})
+
+test('a change from an earlier session is not presented as today\'s', () => {
+  const beforeOpen = Date.parse('2026-12-07T09:02:00+08:00')
+  const fridayClose = Date.parse('2026-12-04T15:00:00+08:00')
+  assert.equal(sameSession(fridayClose, beforeOpen), false)
+  assert.equal(sameSession(beforeOpen, beforeOpen), true)
+  assert.equal(sameSession(Date.parse('2026-12-07T00:30:00+08:00'), Date.parse('2026-12-06T23:30:00+08:00')), false)
+  assert.equal(sameSession(NaN, beforeOpen), false)
 })
 
 test('import accepts an exported document, a bare array or a code list', () => {

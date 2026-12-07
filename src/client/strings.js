@@ -68,6 +68,7 @@ const zh = {
   'empty.body': '搜索股票，或从常用标的开始。',
 
   'row.pinned': '置顶',
+  'row.previousSession': '上一交易日 {pct}',
   'row.timeTitle': '{time}（北京时间）',
   'row.prevClose': '昨收',
   'row.open': '今开',
@@ -187,6 +188,7 @@ const en = {
   'empty.body': 'Search for a stock, or start from a common symbol.',
 
   'row.pinned': 'Pinned',
+  'row.previousSession': 'previous session {pct}',
   'row.timeTitle': '{time} (Beijing time)',
   'row.prevClose': 'Prev close',
   'row.open': 'Open',

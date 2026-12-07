@@ -2,7 +2,7 @@ import React from 'react'
 import { direction, displayPct, displayTime, displayValue, INTERVALS, SEEDS, symbol } from '../shared/model.js'
 import { fullClock } from '../shared/time.js'
 import { strings, t } from './strings.js'
-import { quoteStatus, shouldFlash, statusKind, statusText } from './view.js'
+import { quoteStatus, sameSession, shouldFlash, statusKind, statusText } from './view.js'
 import stylesheet from './panel.css'
 
 export { quoteStatus, statusText } from './view.js'
@@ -71,6 +71,12 @@ const QuoteRow = React.memo(function QuoteRow(
   const [expanded, setExpanded] = React.useState(false)
   const trigger = React.useRef(null)
   const flash = useFlash(quote?.last)
+  const currentSession = quote ? sameSession(quote.quoteAt, Date.now()) : false
+  const pctText = currentSession ? displayPct(quote?.changePct) : '—'
+  const amountText = currentSession ? displayValue(quote?.change, { sign: true }) : '—'
+  const previousSession = quote && !currentSession
+    ? t('row.previousSession', { pct: displayPct(quote.changePct) })
+    : undefined
   React.useEffect(() => {
     if (reveal === undefined) return
     setExpanded(true)
@@ -84,9 +90,9 @@ const QuoteRow = React.memo(function QuoteRow(
         h('span', { className: 'sw-code' }, row.market + ' ' + row.code,
           pinned && h('span', { className: 'sw-pin-indicator', title: t('row.pinned') }, icon('pin')))),
       h('span', { className: 'sw-price' }, priceText(quote?.last)),
-      h('span', { className: 'sw-move', 'data-side': direction(quote?.changePct) },
-        h('span', { className: 'sw-move-pct' }, displayPct(quote?.changePct)),
-        h('span', { className: 'sw-move-amount' }, displayValue(quote?.change, { sign: true })))),
+      h('span', { className: 'sw-move', 'data-side': direction(currentSession ? quote?.changePct : null), title: previousSession },
+        h('span', { className: 'sw-move-pct' }, pctText),
+        h('span', { className: 'sw-move-amount' }, amountText))),
     (status || expanded) && h('div', { className: 'sw-row-meta' },
       h(StatusBadge, { token: status }),
       quote?.quoteAt && h('span', { title: t('row.timeTitle', { time: fullTime(quote.quoteAt) }) }, displayTime(quote.quoteAt))),

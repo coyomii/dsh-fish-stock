@@ -1,7 +1,7 @@
 /**
- * Display logic with no React dependency: status tokens, their labels, and the
- * rule for flashing a changed price. Keeping these here lets `node --test`
- * cover them without a DOM or a React copy.
+ * Display logic with no React dependency: status tokens, their labels, the
+ * session-day rule, and the flash predicate. Keeping these here lets
+ * `node --test` cover them without a DOM or a React copy.
  */
 import { marketWindow } from '../host/market-clock.js'
 import { t } from './strings.js'
@@ -12,18 +12,35 @@ import { t } from './strings.js'
  */
 export function quoteStatus(row, quote, state, changedAt, interval) {
   if (state === 'halted') return 'halted'
+  // A closed session explains a retained quote better than "cached": before the
+  // open, yesterday's close is not stale data, it is simply yesterday's.
+  const windowState = marketWindow(row.market, changedAt)
+  if (quote && (windowState === 'weekend' || windowState === 'outside')) return 'closed'
+  if (quote && windowState === 'break') return 'break'
   if (state === 'provider-error') return quote ? 'cached' : 'sourceError'
   if (state === 'no-quote') return quote ? 'cached' : 'noTrade'
   if (!quote) return 'pending'
-  // Session state explains a quote with no live answer better than "cached":
-  // before the open, yesterday's close is not stale data, it is a closed market.
-  const windowState = marketWindow(row.market, changedAt)
-  if (windowState === 'weekend' || windowState === 'outside') return 'closed'
-  if (windowState === 'break') return 'break'
   if (!state) return 'cached'
   if (quote.quoteAt == null) return 'unknownTime'
   if (changedAt - quote.quoteAt > Math.max(60_000, interval * 3000)) return 'stale'
   return null
+}
+
+const sessionDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+})
+
+/** The Beijing trading date a timestamp belongs to, as `YYYY-MM-DD`. */
+export const tradingDate = ms => Number.isFinite(ms) ? sessionDate.format(new Date(ms)) : ''
+
+/**
+ * Whether a quote belongs to the current Beijing trading day. A quote from an
+ * earlier session keeps its price but must not present its change as today's:
+ * before the open every stock would otherwise show the previous day's move.
+ */
+export function sameSession(quoteAt, now) {
+  if (!Number.isFinite(quoteAt)) return false
+  return tradingDate(quoteAt) === tradingDate(now)
 }
 
 /** Problems warn or error; ordinary session states stay quiet. */

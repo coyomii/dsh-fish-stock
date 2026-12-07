@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { direction, displayPct } from '../shared/model.js'
 import { fullTime, useFlash } from './panel.js'
 import { strings, t } from './strings.js'
-import { quoteStatus, statusKind, statusText } from './view.js'
+import { quoteStatus, sameSession, statusKind, statusText } from './view.js'
 import { chipWidth, MORE_WIDTH, GAP, visibleTickerCount } from './ticker-layout.js'
 import stylesheet from './ticker.css'
 
@@ -80,11 +80,16 @@ const TickerChip = React.memo(function TickerChip(
 ) {
   const flash = useFlash(quote?.last)
   const name = label(row, quote)
-  const pct = displayPct(quote?.changePct)
+  const currentSession = quote ? sameSession(quote.quoteAt, Date.now()) : false
+  const pct = currentSession ? displayPct(quote?.changePct) : '—'
   const status = quoteStatus(row, quote, live, Date.now(), interval)
-  const side = direction(quote?.changePct)
+  const side = direction(currentSession ? quote?.changePct : null)
   const nameRef = React.useRef(null)
-  const summary = [name, pct, status && statusText(status), quote?.quoteAt != null ? t('ticker.quoteTime', { time: fullTime(quote.quoteAt) }) : null]
+  const previousSession = quote && !currentSession && quote.changePct != null
+    ? t('row.previousSession', { pct: displayPct(quote.changePct) })
+    : null
+  const summary = [name, pct, status && statusText(status), previousSession,
+    quote?.quoteAt != null ? t('ticker.quoteTime', { time: fullTime(quote.quoteAt) }) : null]
     .filter(Boolean).join('，')
   // Self-correction: if the measured width still clips the name (font metrics
   // differ from the canvas estimate), ask for exactly the missing pixels.
