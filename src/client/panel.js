@@ -57,12 +57,20 @@ export function useFlash(value) {
   return flash
 }
 
-/** Overflow menu for one row's secondary actions. */
-function RowMenu({ pinned, position, length, onPin, onMove, onRemove, onClose }) {
+/** Context menu shared by a row's right-click and the detail's more button. */
+function Menu({ x, y, items, onClose }) {
   const root = React.useRef(null)
-  React.useEffect(() => {
-    root.current?.querySelector('[role="menuitem"]:not([disabled])')?.focus({ preventScroll: true })
-  }, [])
+  const [point, setPoint] = React.useState({ left: x, top: y })
+  React.useLayoutEffect(() => {
+    const node = root.current
+    if (!node) return
+    const box = node.getBoundingClientRect()
+    setPoint({
+      left: Math.max(6, Math.min(x, window.innerWidth - box.width - 6)),
+      top: Math.max(6, Math.min(y, window.innerHeight - box.height - 6)),
+    })
+    node.querySelector('[role="menuitem"]:not([disabled])')?.focus({ preventScroll: true })
+  }, [x, y])
   React.useEffect(() => {
     const outside = event => { if (!root.current?.contains(event.target)) onClose(false) }
     const keys = event => {
@@ -73,33 +81,59 @@ function RowMenu({ pinned, position, length, onPin, onMove, onRemove, onClose })
       }
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
       event.preventDefault()
-      const items = [...root.current.querySelectorAll('[role="menuitem"]:not([disabled])')]
-      const index = items.indexOf(document.activeElement)
-      items[(index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus({ preventScroll: true })
+      const nodes = [...root.current.querySelectorAll('[role="menuitem"]:not([disabled])')]
+      const index = nodes.indexOf(document.activeElement)
+      nodes[(index + (event.key === 'ArrowDown' ? 1 : -1) + nodes.length) % nodes.length]?.focus({ preventScroll: true })
     }
+    const dismiss = () => onClose(false)
     document.addEventListener('pointerdown', outside, true)
     document.addEventListener('keydown', keys, true)
+    window.addEventListener('resize', dismiss)
     return () => {
       document.removeEventListener('pointerdown', outside, true)
       document.removeEventListener('keydown', keys, true)
+      window.removeEventListener('resize', dismiss)
     }
   }, [onClose])
-
-  const item = (label, action, options = {}) => h('button', {
-    type: 'button', role: 'menuitem', className: 'sw-menu-item',
-    disabled: options.disabled || undefined, 'data-danger': options.danger || undefined,
-    onClick: action,
-  }, label)
-
-  return h('div', { className: 'sw-menu', role: 'menu', ref: root, 'aria-label': t('action.more') },
-    item(pinned ? t('action.unpin') : t('action.pin'), onPin),
-    item(t('action.moveUp'), onMove(-1), { disabled: position <= 0 }),
-    item(t('action.moveDown'), onMove(1), { disabled: position >= length - 1 }),
-    h('div', { className: 'sw-menu-sep', role: 'separator' }),
-    item(t('action.remove'), onRemove, { danger: true }))
+  return h('div', {
+    className: 'sw-menu', role: 'menu', ref: root,
+    style: { position: 'fixed', left: point.left + 'px', top: point.top + 'px' },
+  }, items.map((item, index) => item.separator
+    ? h('div', { key: 'sep' + index, className: 'sw-menu-sep', role: 'separator' })
+    : h('button', {
+      key: item.key ?? index, type: 'button', role: 'menuitem', className: 'sw-menu-item',
+      disabled: item.disabled || undefined, 'data-danger': item.danger || undefined,
+      onClick: () => { item.onSelect(); onClose(false) },
+    }, item.label)))
 }
 
-const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, detailId, onSelect, localeVersion }) {
+/**
+ * Actions shared by a row's context menu and the sheet's more menu: pin the row,
+ * reorder the list, reorder the pinned ticker (only when pinned) and remove.
+ */
+function rowActions({ row, pinned, position, length, tickerIndex, tickerLength, onTicker, store, onRemove }) {
+  const actions = [
+    {
+      key: 'ticker',
+      label: onTicker ? t('action.tickerOn') : t('action.tickerOff'),
+      onSelect: () => store.toggleTicker(row.id),
+    },
+    { key: 'pin', label: pinned ? t('action.unpin') : t('action.pin'), onSelect: () => store.pin(row.id) },
+    { key: 'up', label: t('action.moveUp'), disabled: position <= 0, onSelect: () => store.move(row.id, -1) },
+    { key: 'down', label: t('action.moveDown'), disabled: position >= length - 1, onSelect: () => store.move(row.id, 1) },
+  ]
+  if (tickerIndex >= 0) {
+    actions.push(
+      { key: 'ticker-up', label: t('action.tickerMoveUp'), disabled: tickerIndex <= 0, onSelect: () => store.moveTicker(row.id, -1) },
+      { key: 'ticker-down', label: t('action.tickerMoveDown'), disabled: tickerIndex >= tickerLength - 1, onSelect: () => store.moveTicker(row.id, 1) },
+    )
+  }
+  actions.push({ key: 'sep', separator: true })
+  actions.push({ key: 'remove', label: t('action.remove'), danger: true, onSelect: onRemove })
+  return actions
+}
+
+const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, detailId, onSelect, onContext, localeVersion }) {
   const flash = useFlash(quote?.last)
   const now = Date.now()
   const currentSession = quote ? sameSession(quote.quoteAt, now) : false
@@ -117,6 +151,7 @@ const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, de
     type: 'button', className: 'sw-quote', 'aria-current': selected || undefined, 'aria-label': name,
     'aria-expanded': selected, 'aria-controls': selected ? detailId : undefined,
     onClick: () => onSelect(row.id),
+    onContextMenu: event => { event.preventDefault(); event.stopPropagation(); onContext(row, event) },
   },
   h('span', { className: 'sw-identity' },
     h('span', { className: 'sw-name', title: name }, name),
@@ -129,6 +164,7 @@ const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, de
   && previous.status === next.status
   && previous.selected === next.selected
   && previous.row === next.row
+  && previous.onContext === next.onContext
   && previous.localeVersion === next.localeVersion)
 
 function BreadthSummary({ breadth }) {
@@ -151,14 +187,20 @@ function BreadthSummary({ breadth }) {
 }
 
 /** Bottom sheet: the selected stock's facts, pinned in place under the list. */
-function Detail({ row, quote, pinned, position, length, onTicker, store, onClose, localeVersion }) {
-  const [menu, setMenu] = React.useState(false)
-  const [confirm, setConfirm] = React.useState(false)
+function Detail({
+  row, quote, pinned, position, length, tickerIndex, tickerLength,
+  onTicker, confirm, store, onClose, onRequestRemove, onCancelRemove, localeVersion,
+}) {
+  const [menuAt, setMenuAt] = React.useState(null)
   const more = React.useRef(null)
   const name = quote?.name || row.name || row.id
   const closeMenu = React.useCallback(restoreFocus => {
-    setMenu(false)
+    setMenuAt(null)
     if (restoreFocus) more.current?.focus({ preventScroll: true })
+  }, [])
+  const openMenu = React.useCallback(() => {
+    const box = more.current?.getBoundingClientRect()
+    setMenuAt(box ? { x: Math.max(6, box.right - 168), y: box.bottom + 4 } : { x: window.innerWidth - 180, y: 160 })
   }, [])
   const facts = [
     [t('row.prevClose'), priceText(quote?.previousClose)],
@@ -184,15 +226,9 @@ function Detail({ row, quote, pinned, position, length, onTicker, store, onClose
       h('div', { className: 'sw-detail-actions' },
         h('div', { className: 'sw-more-wrap' },
           h('button', {
-            type: 'button', className: 'sw-more', ref: more, 'aria-haspopup': 'menu', 'aria-expanded': menu,
-            title: t('action.more'), 'aria-label': t('action.more'), onClick: () => setMenu(!menu),
-          }, '⋯'),
-          menu && h(RowMenu, {
-            pinned, position, length, onClose: closeMenu,
-            onPin: () => { store.pin(row.id); setMenu(false) },
-            onMove: offset => { store.move(row.id, offset); setMenu(false) },
-            onRemove: () => { setMenu(false); setConfirm(true) },
-          })),
+            type: 'button', className: 'sw-more', ref: more, 'aria-haspopup': 'menu', 'aria-expanded': Boolean(menuAt),
+            title: t('action.more'), 'aria-label': t('action.more'), onClick: openMenu,
+          }, '⋯')),
         h('button', {
           type: 'button', className: 'sw-close',
           title: t('action.closeDetail'), 'aria-label': t('action.closeDetail'), onClick: onClose,
@@ -206,11 +242,19 @@ function Detail({ row, quote, pinned, position, length, onTicker, store, onClose
       h('p', { title: t('row.timeTitle', { time: fullTime(quote?.fetchedAt) }) },
         t('row.fetched', { time: quoteTimeLabel(quote?.fetchedAt) }))),
     confirm && h('div', { className: 'sw-confirm', role: 'group' }, h('span', null, t('row.confirm')),
-      h('button', { type: 'button', className: 'sw-text', onClick: () => setConfirm(false) }, t('action.cancel')),
+      h('button', { type: 'button', className: 'sw-text', onClick: onCancelRemove }, t('action.cancel')),
       h('button', {
         type: 'button', className: 'sw-text sw-danger',
-        onClick: () => { store.remove(row.id); setConfirm(false) },
-      }, t('action.remove'))))
+        onClick: () => { store.remove(row.id); onCancelRemove() },
+      }, t('action.remove'))),
+    menuAt && h(Menu, {
+      x: menuAt.x, y: menuAt.y,
+      items: rowActions({
+        row, pinned, position, length, tickerIndex, tickerLength, onTicker, store,
+        onRemove: onRequestRemove,
+      }),
+      onClose: closeMenu,
+    }))
 }
 
 function TickerSettings({ prefs, cached, store }) {
@@ -290,6 +334,8 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const [searching, setSearching] = React.useState(false)
     const [showSettings, setShowSettings] = React.useState(false)
     const [selected, setSelected] = React.useState(null)
+    const [rowMenu, setRowMenu] = React.useState(null)
+    const [pendingRemove, setPendingRemove] = React.useState(null)
     const [query, setQuery] = React.useState('')
     const [lookup, setLookup] = React.useState({ key: '', matches: [], issue: null })
     const [finding, setFinding] = React.useState(false)
@@ -349,7 +395,10 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const selectedRow = rows.find(row => row.id === selected) ?? null
 
     React.useEffect(() => {
-      if (selected && !rows.some(row => row.id === selected)) setSelected(null)
+      if (selected && !rows.some(row => row.id === selected)) {
+        setSelected(null)
+        setPendingRemove(null)
+      }
     }, [rows, selected])
     React.useEffect(() => {
       const target = tab.visible ? tab.navigation?.params?.symbol : null
@@ -370,6 +419,10 @@ export function createPanel({ store, api, refresh, watchPanel }) {
         void refresh()
       }
     }
+
+    const openRowMenu = React.useCallback((row, event) => {
+      setRowMenu({ rowId: row.id, x: event.clientX, y: event.clientY })
+    }, [])
 
     return h('section', { className: 'sw-panel', 'data-stock-watch': '', 'data-up-color': prefs.settings.upColor, 'aria-label': t('panel.label') },
       h('style', null, stylesheet),
@@ -411,7 +464,8 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 status: quoteStatus(row, cached[row.id], live[row.id], lastChecked ?? Date.now(), prefs.settings.interval),
                 selected: row.id === selected,
                 detailId: 'sw-detail-' + row.id,
-                onSelect: id => setSelected(id),
+                onSelect: id => { setSelected(id); setPendingRemove(null) },
+                onContext: openRowMenu,
                 localeVersion,
               })))
               : h('div', { className: 'sw-empty' },
@@ -431,9 +485,29 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             row: selectedRow, quote: cached[selectedRow.id],
             pinned: selectedRow.id === prefs.pinned,
             position: position.get(selectedRow.id), length: rows.length,
+            tickerIndex: prefs.ticker.indexOf(selectedRow.id), tickerLength: prefs.ticker.length,
             onTicker: prefs.ticker.includes(selectedRow.id),
+            confirm: pendingRemove === selectedRow.id,
             store, localeVersion,
             onClose: () => setSelected(null),
-          })))
+            onRequestRemove: () => setPendingRemove(selectedRow.id),
+            onCancelRemove: () => setPendingRemove(null),
+          }),
+          rowMenu && (() => {
+            const row = rows.find(item => item.id === rowMenu.rowId)
+            if (!row) return null
+            return h(Menu, {
+              x: rowMenu.x, y: rowMenu.y,
+              items: rowActions({
+                row, pinned: row.id === prefs.pinned,
+                position: position.get(row.id), length: rows.length,
+                tickerIndex: prefs.ticker.indexOf(row.id), tickerLength: prefs.ticker.length,
+                onTicker: prefs.ticker.includes(row.id),
+                store,
+                onRemove: () => { setSelected(row.id); setPendingRemove(row.id) },
+              }),
+              onClose: () => setRowMenu(null),
+            })
+          })()))
   }
 }
