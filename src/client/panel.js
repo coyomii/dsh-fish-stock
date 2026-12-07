@@ -133,7 +133,7 @@ function rowActions({ row, pinned, position, length, tickerIndex, tickerLength, 
   return actions
 }
 
-const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, detailId, onSelect, onContext, localeVersion }) {
+const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, detailId, onSelect, onContext, onMore, localeVersion }) {
   const flash = useFlash(quote?.last)
   const now = Date.now()
   const currentSession = quote ? sameSession(quote.quoteAt, now) : false
@@ -159,12 +159,18 @@ const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, de
   h('span', { className: 'sw-price' }, priceText(quote?.last)),
   h('span', { className: 'sw-move', 'data-side': direction(currentSession ? quote?.changePct : null), title: previousSession },
     h('span', { className: 'sw-move-pct' }, pctText),
-    h('span', { className: 'sw-move-amount' }, amountText))))
+    h('span', { className: 'sw-move-amount' }, amountText))),
+  h('button', {
+    type: 'button', className: 'sw-row-actions', 'aria-haspopup': 'menu',
+    title: t('action.more'), 'aria-label': t('action.more'),
+    onClick: event => { event.stopPropagation(); onMore(row, event.currentTarget) },
+  }, '⋯'))
 }, (previous, next) => previous.quote === next.quote
   && previous.status === next.status
   && previous.selected === next.selected
   && previous.row === next.row
   && previous.onContext === next.onContext
+  && previous.onMore === next.onMore
   && previous.localeVersion === next.localeVersion)
 
 function BreadthSummary({ breadth }) {
@@ -424,6 +430,15 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       setRowMenu({ rowId: row.id, x: event.clientX, y: event.clientY })
     }, [])
 
+    const openRowMenuAt = React.useCallback((row, element) => {
+      const box = element?.getBoundingClientRect?.()
+      setRowMenu({
+        rowId: row.id,
+        x: box ? Math.max(6, box.right - 168) : window.innerWidth - 180,
+        y: box ? box.bottom + 4 : 160,
+      })
+    }, [])
+
     return h('section', { className: 'sw-panel', 'data-stock-watch': '', 'data-up-color': prefs.settings.upColor, 'aria-label': t('panel.label') },
       h('style', null, stylesheet),
       h('div', { className: 'sw-toolbar' },
@@ -466,6 +481,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 detailId: 'sw-detail-' + row.id,
                 onSelect: id => { setSelected(id); setPendingRemove(null) },
                 onContext: openRowMenu,
+                onMore: openRowMenuAt,
                 localeVersion,
               })))
               : h('div', { className: 'sw-empty' },
