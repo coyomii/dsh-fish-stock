@@ -313,7 +313,7 @@ function TickerStrip({ layout, state, rows, openStock, store, localeVersion }) {
     : {
         top: Math.round(layout.headerBottom - gridHeight - 6) + 'px',
         right: Math.round(layout.rightOffset) + 'px',
-        gridTemplateColumns: 'repeat(' + grid.columns + ', max-content)',
+        gridTemplateColumns: 'repeat(' + grid.columns + ', max-content)' + (grid.over ? ' 24px' : ''),
         gridTemplateRows: 'repeat(' + grid.rows + ', ' + dims.height + 'px)',
         '--sw-chip-height': dims.height + 'px',
         '--sw-chip-gap': dims.gap + 'px',
@@ -328,6 +328,7 @@ function TickerStrip({ layout, state, rows, openStock, store, localeVersion }) {
   grid.over && h('button', {
     type: 'button', className: 'sw-ticker-more', ref: trigger, 'aria-controls': expanded ? menuId : undefined,
     'aria-expanded': expanded, 'aria-label': t('ticker.more', { count: overflow.length }), title: hiddenNames,
+    style: { gridColumn: String(grid.columns + 1), gridRow: String(grid.rows) },
     onClick: () => setExpanded(!expanded),
   }, '+' + overflow.length),
   expanded && overflow.length > 0 && h('div', { className: 'sw-ticker-popup', id: menuId },
