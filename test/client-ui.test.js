@@ -4,7 +4,7 @@ import { MAX_SYMBOLS, symbol } from '../src/shared/model.js'
 import { createQuoteService } from '../src/host/service.js'
 import { MARKET_FEEDS, FEED_NAMES } from '../src/host/providers.js'
 import { createStore, parseImport, PREFS, STATS } from '../src/client/state.js'
-import { quoteStatus, sameSession, shouldFlash } from '../src/client/view.js'
+import { quoteStatus, sameSession, shouldFlash, summarizeQuotes } from '../src/client/view.js'
 
 const time = Date.parse('2026-12-04T10:30:00+08:00')
 const duringSession = changedAt => changedAt
@@ -165,6 +165,20 @@ test('quotes only reach the feed that owns their market', async () => {
   } finally {
     service.dispose()
   }
+})
+
+test('the breadth summary counts up, down and flat and skips rows without a quote', () => {
+  const rows = [{ id: 'SH.600519' }, { id: 'SZ.000001' }, { id: 'HK.00700' }, { id: 'SH.000001' }, { id: 'SZ.399001' }]
+  const cached = {
+    'SH.600519': { last: 10, changePct: 1.2 },
+    'SZ.000001': { last: 10, changePct: -0.4 },
+    'HK.00700': { last: 10, changePct: 0 },
+    'SH.000001': { last: 10, changePct: null },
+    // SZ.399001 has no quote yet and must not be counted
+  }
+  assert.deepEqual(summarizeQuotes(rows, cached), { up: 1, down: 1, flat: 2 })
+  assert.deepEqual(summarizeQuotes([], {}), { up: 0, down: 0, flat: 0 })
+  assert.deepEqual(summarizeQuotes(rows, { 'SH.600519': { last: null } }), { up: 0, down: 0, flat: 0 })
 })
 
 test('an unrecognized import leaves the watchlist unchanged', () => {

@@ -58,3 +58,23 @@ export function shouldFlash(previous, next) {
   if (!Number.isFinite(previous) || !Number.isFinite(next)) return false
   return previous !== next
 }
+
+/**
+ * Up / down / flat counts for the panel summary. A row without a usable quote
+ * (no last price yet) is not counted, so the totals match what the list shows.
+ */
+export function summarizeQuotes(rows, cached) {
+  let up = 0
+  let down = 0
+  let flat = 0
+  for (const row of rows) {
+    const quote = cached?.[row.id]
+    if (!quote || quote.last == null) continue
+    const pct = quote.changePct
+    if (pct == null) { flat += 1; continue }
+    if (pct > 0.005) up += 1
+    else if (pct < -0.005) down += 1
+    else flat += 1
+  }
+  return { up, down, flat }
+}
