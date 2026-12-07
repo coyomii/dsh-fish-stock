@@ -5,8 +5,6 @@ export const MAX_COLUMNS = 3
 export const MAX_ROWS = 2
 export const MAX_VISIBLE = MAX_ROWS * MAX_COLUMNS
 export const CHIP_HEIGHT = 26
-/** Width the overflow badge reserves beside the grid (24px badge + one gap). */
-export const BADGE_WIDTH = 30
 
 const NAME_FONT = 400
 const PCT_FONT = 650

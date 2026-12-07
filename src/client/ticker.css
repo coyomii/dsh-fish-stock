@@ -56,23 +56,22 @@
 }
 .sw-ticker-chip { flex: none; padding: 0 8px 0 6px; }
 .sw-ticker-more {
+  position: fixed;
   width: 24px;
   height: 24px;
   padding: 0;
   justify-content: center;
-  justify-self: end;
-  align-self: center;
   border-radius: 50%;
   font-size: 10px;
   font-weight: 650;
   cursor: pointer;
 }
 .sw-ticker[data-inline] .sw-ticker-more {
+  position: static;
   width: 46px;
   height: var(--sw-chip-height, 26px);
   border-radius: 13px;
   font-size: 11px;
-  justify-self: auto;
 }
 
 .sw-ticker-open {

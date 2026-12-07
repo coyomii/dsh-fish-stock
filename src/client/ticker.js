@@ -4,7 +4,7 @@ import { direction, displayPct } from '../shared/model.js'
 import { fullTime, useFlash } from './panel.js'
 import { strings, t } from './strings.js'
 import { quoteStatus, sameSession, statusKind, statusText } from './view.js'
-import { chipWidth, gridLayout, gridPlacement, rowsFor, BADGE_WIDTH, CHIP_HEIGHT, GAP, MAX_COLUMNS, MAX_VISIBLE } from './ticker-layout.js'
+import { chipWidth, gridLayout, gridPlacement, rowsFor, CHIP_HEIGHT, GAP, MAX_COLUMNS } from './ticker-layout.js'
 import stylesheet from './ticker.css'
 
 const h = React.createElement
@@ -39,11 +39,18 @@ function measureLayout(header) {
     .map(node => node.getBoundingClientRect())
     .filter(box => box.width > 0 && box.height > 0 && box.left > headerRect.left + headerRect.width / 2)
   const rightLimit = rightButtons.length ? Math.min(...rightButtons.map(box => box.left)) - 8 : rect.right - 14
+  // The overflow badge sits under the header's own "···" control, so it lines up
+  // with host chrome instead of leaving a gap at the end of the grid.
+  const anchor = rightButtons.length
+    ? rightButtons.reduce((best, box) => (box.left <= best.left ? box : best), rightButtons[0])
+    : null
+  const badgeCenter = anchor ? anchor.left + anchor.width / 2 : rect.right - 24
   const leftLimit = edge + 12
   return {
     inline: false, target: tabRow, headerHeight: headerRect.height, headerBottom: headerRect.bottom,
     available: Math.max(0, rightLimit - leftLimit),
     rightOffset: Math.max(0, window.innerWidth - rightLimit),
+    badgeCenter,
   }
 }
 
@@ -76,6 +83,7 @@ function useTickerLayout(sessionId, enabled) {
         && old.headerHeight === next?.headerHeight
         && Math.abs((old.headerBottom ?? 0) - (next?.headerBottom ?? 0)) < 1
         && old.rightOffset === next?.rightOffset
+        && Math.abs((old.badgeCenter ?? 0) - (next?.badgeCenter ?? 0)) < 1
         ? old : next)
     }
     function queue() {
@@ -231,16 +239,10 @@ function TickerStrip({ layout, state, rows, openStock, store, localeVersion }) {
   const widthById = new Map(rows.map((row, index) => [row.id, widths[index]]))
   const dims = layout.inline ? { rows: 1, height: CHIP_HEIGHT, gap: GAP } : rowsFor(layout.headerHeight)
   const rowsAvailable = layout.inline ? 1 : dims.rows
-  // The overflow badge sits beside the grid, so reserve its width up front; when
-  // space is the only reason for overflow, reserve it on a second pass.
-  let reserve = rows.length > MAX_VISIBLE ? BADGE_WIDTH : 0
-  let grid = gridLayout(widths, { available: layout.available - reserve, rows: rowsAvailable, gap: dims.gap, columnsMax: MAX_COLUMNS })
-  if (grid.over && reserve === 0) {
-    reserve = BADGE_WIDTH
-    grid = gridLayout(widths, { available: layout.available - reserve, rows: rowsAvailable, gap: dims.gap, columnsMax: MAX_COLUMNS })
-  }
+  const grid = gridLayout(widths, { available: layout.available, rows: rowsAvailable, gap: dims.gap, columnsMax: MAX_COLUMNS })
   const visible = rows.slice(0, grid.show)
   const overflow = rows.slice(grid.show)
+  const badgeTop = layout.headerBottom - 6 - dims.height / 2 - 12
   const menuId = React.useId()
   const hostDown = issues.some(issue => issue.provider === 'host')
   const gridHeight = grid.rows * dims.height + (grid.rows - 1) * dims.gap
@@ -320,7 +322,7 @@ function TickerStrip({ layout, state, rows, openStock, store, localeVersion }) {
     : {
         top: Math.round(layout.headerBottom - gridHeight - 6) + 'px',
         right: Math.round(layout.rightOffset) + 'px',
-        gridTemplateColumns: 'repeat(' + grid.columns + ', max-content)' + (grid.over ? ' 24px' : ''),
+        gridTemplateColumns: 'repeat(' + grid.columns + ', max-content)',
         gridTemplateRows: 'repeat(' + grid.rows + ', ' + dims.height + 'px)',
         '--sw-chip-height': dims.height + 'px',
         '--sw-chip-gap': dims.gap + 'px',
@@ -335,7 +337,10 @@ function TickerStrip({ layout, state, rows, openStock, store, localeVersion }) {
   grid.over && h('button', {
     type: 'button', className: 'sw-ticker-more', ref: trigger, 'aria-controls': expanded ? menuId : undefined,
     'aria-expanded': expanded, 'aria-label': t('ticker.more', { count: overflow.length }), title: hiddenNames,
-    style: { gridColumn: String(grid.columns + 1), gridRow: String(grid.rows) },
+    style: inline ? undefined : {
+      left: Math.round(layout.badgeCenter - 12) + 'px',
+      top: Math.round(badgeTop) + 'px',
+    },
     onClick: () => setExpanded(!expanded),
   }, '+' + overflow.length),
   expanded && overflow.length > 0 && h('div', { className: 'sw-ticker-popup', id: menuId },
