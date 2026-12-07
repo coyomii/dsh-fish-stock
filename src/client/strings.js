@@ -74,6 +74,7 @@ const zh = {
   'summary.empty': '暂无有效报价',
   'summary.label': '上涨 {up} 只，下跌 {down} 只，平盘 {flat} 只',
   'detail.pinned': '已固定',
+  'action.pinShort': '固定',
   'action.closeDetail': '关闭详情',
 
   'empty.title': '添加第一只自选',
@@ -206,6 +207,7 @@ const en = {
   'summary.empty': 'No usable quotes yet',
   'summary.label': '{up} up, {down} down, {flat} flat',
   'detail.pinned': 'Pinned',
+  'action.pinShort': 'Pin',
   'action.closeDetail': 'Close details',
 
   'empty.title': 'Add your first stock',

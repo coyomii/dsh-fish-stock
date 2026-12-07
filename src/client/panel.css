@@ -141,12 +141,17 @@
 }
 .sw-detail-head { display: flex; align-items: center; gap: 8px; }
 .sw-detail-name { font-size: 16px; font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sw-badge {
+.sw-pin {
   display: inline-flex; align-items: center; gap: 3px; flex: none;
-  padding: 1px 7px; border-radius: 999px; font-size: 10.5px;
-  color: var(--sw-fg); background: color-mix(in srgb, currentColor 9%, transparent);
+  padding: 2px 8px; border-radius: 999px; border: 1px solid var(--sw-line);
+  background: transparent; color: var(--sw-muted); font-size: 10.5px; line-height: 1.5;
 }
-.sw-badge svg { width: 11px; height: 11px; }
+.sw-pin[data-on] {
+  color: var(--sw-fg); background: color-mix(in srgb, currentColor 9%, transparent);
+  border-color: transparent;
+}
+.sw-pin:not([data-on]):hover { color: var(--sw-fg); background: color-mix(in srgb, currentColor 6%, transparent); }
+.sw-pin svg { width: 11px; height: 11px; }
 .sw-detail-actions { display: flex; align-items: center; gap: 2px; margin-inline-start: auto; flex: none; }
 .sw-more-wrap { position: relative; }
 .sw-more, .sw-close {

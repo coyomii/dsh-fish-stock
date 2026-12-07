@@ -99,7 +99,7 @@ function RowMenu({ pinned, position, length, onPin, onMove, onRemove, onClose })
     item(t('action.remove'), onRemove, { danger: true }))
 }
 
-const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, onSelect, localeVersion }) {
+const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, detailId, onSelect, localeVersion }) {
   const flash = useFlash(quote?.last)
   const now = Date.now()
   const currentSession = quote ? sameSession(quote.quoteAt, now) : false
@@ -115,6 +115,7 @@ const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, on
   },
   h('button', {
     type: 'button', className: 'sw-quote', 'aria-current': selected || undefined, 'aria-label': name,
+    'aria-expanded': selected, 'aria-controls': selected ? detailId : undefined,
     onClick: () => onSelect(row.id),
   },
   h('span', { className: 'sw-identity' },
@@ -141,7 +142,8 @@ function BreadthSummary({ breadth }) {
     h('div', { className: 'sw-summary-head' },
       h('span', { className: 'sw-summary-title' }, t('summary.title')),
       h('span', { className: 'sw-summary-counts', 'aria-label': t('summary.label', breadth) },
-        counts.map(([side, label], index) => h('span', { key: side, 'data-side': side }, (index > 0 ? ' · ' : '') + label)))),
+        total === 0 ? t('summary.empty')
+          : counts.map(([side, label], index) => h('span', { key: side, 'data-side': side }, (index > 0 ? ' · ' : '') + label)))),
     h('div', { className: 'sw-summary-bar', role: 'img', 'aria-label': t('summary.label', breadth) },
       total === 0
         ? h('span', { 'data-side': 'empty', style: { flexGrow: 1 } })
@@ -164,10 +166,21 @@ function Detail({ row, quote, pinned, position, length, onTicker, store, onClose
     [t('row.change'), displayValue(quote?.change, { sign: true })],
     [t('row.currency'), currency(row.id)],
   ]
-  return h('div', { className: 'sw-detail', role: 'region', 'aria-label': name },
+  return h('div', {
+    className: 'sw-detail', role: 'region', 'aria-label': name, id: 'sw-detail-' + row.id,
+    onKeyDown: event => { if (event.key === 'Escape') { event.stopPropagation(); onClose() } },
+  },
     h('div', { className: 'sw-detail-head' },
       h('span', { className: 'sw-detail-name' }, name),
-      onTicker && h('span', { className: 'sw-badge' }, icon('check'), t('detail.pinned')),
+      h('button', {
+        type: 'button', className: 'sw-pin', 'data-on': onTicker || undefined,
+        'aria-pressed': Boolean(onTicker),
+        title: onTicker ? t('action.tickerOn') : t('action.tickerOff'),
+        'aria-label': onTicker ? t('action.tickerOn') : t('action.tickerOff'),
+        onClick: () => store.toggleTicker(row.id),
+      }, onTicker
+        ? h(React.Fragment, null, icon('check'), t('detail.pinned'))
+        : t('action.pinShort')),
       h('div', { className: 'sw-detail-actions' },
         h('div', { className: 'sw-more-wrap' },
           h('button', {
@@ -397,6 +410,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 key: row.id, row, quote: cached[row.id],
                 status: quoteStatus(row, cached[row.id], live[row.id], lastChecked ?? Date.now(), prefs.settings.interval),
                 selected: row.id === selected,
+                detailId: 'sw-detail-' + row.id,
                 onSelect: id => setSelected(id),
                 localeVersion,
               })))
