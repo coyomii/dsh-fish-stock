@@ -228,25 +228,25 @@ test('quote demand narrows to fixed symbols when the side panel is hidden', () =
   assert.deepEqual(quoteSymbols(prefs, false, false), [])
 })
 
-test('the ticker fills a right-aligned grid of up to three rows and columns', () => {
+test('the ticker fills a right-aligned grid and reports overflow separately', () => {
   const widths = count => Array.from({ length: count }, () => 110)
   assert.deepEqual(gridLayout(widths(9), { available: 400, rows: 3, gap: 6 }),
     { show: 9, over: false, columns: 3, rows: 3 })
-  // The overflow cell costs one grid cell, so two rows hold five chips plus +N.
+  // Two rows hold six chips; the seventh is reported as overflow.
   assert.deepEqual(gridLayout(widths(9), { available: 400, rows: 2, gap: 6 }),
-    { show: 5, over: true, columns: 3, rows: 2 })
-  assert.deepEqual(gridLayout(widths(9), { available: 300, rows: 3, gap: 6 }),
-    { show: 2, over: true, columns: 3, rows: 1 })
-  assert.deepEqual(gridLayout(widths(10), { available: 400, rows: 3, gap: 6, moreWidth: 46 }),
-    { show: 8, over: true, columns: 3, rows: 3 })
-  assert.deepEqual(gridLayout(widths(3), { available: 40, rows: 3, gap: 6 }),
+    { show: 6, over: true, columns: 3, rows: 2 })
+  assert.deepEqual(gridLayout(widths(7), { available: 370, rows: 2, gap: 6 }),
+    { show: 6, over: true, columns: 3, rows: 2 })
+  assert.deepEqual(gridLayout(widths(9), { available: 300, rows: 2, gap: 6 }),
+    { show: 2, over: true, columns: 2, rows: 1 })
+  assert.deepEqual(gridLayout(widths(3), { available: 40, rows: 2, gap: 6 }),
     { show: 0, over: true, columns: 1, rows: 1 })
   assert.deepEqual(gridLayout(widths(3), { available: 400, rows: 1, gap: 6 }),
     { show: 3, over: false, columns: 3, rows: 1 })
 })
 
-test('chip rows are chosen from the measured header height', () => {
-  assert.deepEqual(rowsFor(90), { rows: 3, height: 24, gap: 4 })
+test('chip rows are capped at two by the measured header height', () => {
+  assert.deepEqual(rowsFor(96), { rows: 2, height: 26, gap: 6 })
   assert.deepEqual(rowsFor(84), { rows: 2, height: 26, gap: 6 })
   assert.deepEqual(rowsFor(70), { rows: 2, height: 26, gap: 6 })
   assert.deepEqual(rowsFor(60), { rows: 1, height: 26, gap: 6 })
