@@ -60,9 +60,12 @@ const zh = {
 
   'columns.price': '最新价',
   'columns.change': '涨跌幅',
+  'columns.name': '名称',
   'list.label': '股票列表',
   'foot.loading': '正在更新行情…',
   'foot.count': '{count} 只自选 · 行情时间为北京时间',
+  'foot.summary': '{count} 只自选 · 最近检查 {time}',
+  'action.more': '更多',
 
   'empty.title': '添加第一只自选',
   'empty.body': '搜索股票，或从常用标的开始。',
@@ -180,9 +183,12 @@ const en = {
 
   'columns.price': 'Last',
   'columns.change': 'Change',
+  'columns.name': 'Name',
   'list.label': 'Stock list',
   'foot.loading': 'Updating quotes…',
   'foot.count': '{count} stocks · quotes in Beijing time',
+  'foot.summary': '{count} stocks · checked {time}',
+  'action.more': 'More',
 
   'empty.title': 'Add your first stock',
   'empty.body': 'Search for a stock, or start from a common symbol.',
