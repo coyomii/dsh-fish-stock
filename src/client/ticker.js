@@ -4,7 +4,7 @@ import { direction, displayPct } from '../shared/model.js'
 import { fullTime, useFlash } from './panel.js'
 import { strings, t } from './strings.js'
 import { quoteStatus, sameSession, statusKind, statusText } from './view.js'
-import { chipWidth, gridLayout, rowsFor, BADGE_WIDTH, CHIP_HEIGHT, GAP, MAX_COLUMNS, MAX_VISIBLE } from './ticker-layout.js'
+import { chipWidth, gridLayout, gridPlacement, rowsFor, BADGE_WIDTH, CHIP_HEIGHT, GAP, MAX_COLUMNS, MAX_VISIBLE } from './ticker-layout.js'
 import stylesheet from './ticker.css'
 
 const h = React.createElement
@@ -101,7 +101,7 @@ const label = (row, quote) => quote?.name || row.name || row.id
  * name keeps its room without a separate text badge.
  */
 const TickerChip = React.memo(function TickerChip(
-  { row, quote, live, interval, width, fluid, openStock, onContextMenu, onUnpin, registerChip, onOverflow, localeVersion },
+  { row, quote, live, interval, width, fluid, gridRow, gridColumn, openStock, onContextMenu, onUnpin, registerChip, onOverflow, localeVersion },
 ) {
   const flash = useFlash(quote?.last)
   const name = label(row, quote)
@@ -126,7 +126,7 @@ const TickerChip = React.memo(function TickerChip(
   }, [fluid, row.id, quote, width, localeVersion, onOverflow])
   return h('div', {
     className: 'sw-ticker-chip', 'data-flash': flash || undefined, 'data-side': side,
-    style: fluid ? undefined : { width: width + 'px' },
+    style: fluid ? undefined : { width: width + 'px', gridRow: String(gridRow), gridColumn: String(gridColumn) },
   },
   h('button', {
     type: 'button', className: 'sw-ticker-flag', 'data-kind': status ? statusKind(status) : 'none',
@@ -151,6 +151,8 @@ const TickerChip = React.memo(function TickerChip(
   && previous.interval === next.interval
   && previous.width === next.width
   && previous.fluid === next.fluid
+  && previous.gridRow === next.gridRow
+  && previous.gridColumn === next.gridColumn
   && previous.row === next.row
   && previous.localeVersion === next.localeVersion
   && previous.onOverflow === next.onOverflow
@@ -290,21 +292,26 @@ function TickerStrip({ layout, state, rows, openStock, store, localeVersion }) {
     })
   }, [])
 
-  const chip = (row, fluid) => h(TickerChip, {
-    key: row.id,
-    row,
-    quote: cached[row.id],
-    live: hostDown ? 'provider-error' : live[row.id],
-    interval: prefs.settings.interval,
-    width: widthById.get(row.id) ?? 110,
-    fluid: Boolean(fluid),
-    openStock: id => { setExpanded(false); openStock(id) },
-    onContextMenu: openMenu,
-    onUnpin: id => store.toggleTicker(id),
-    registerChip,
-    onOverflow: grow,
-    localeVersion,
-  })
+  const chip = (row, fluid, index) => {
+    const placement = fluid ? null : gridPlacement(index, grid.columns)
+    return h(TickerChip, {
+      key: row.id,
+      row,
+      quote: cached[row.id],
+      live: hostDown ? 'provider-error' : live[row.id],
+      interval: prefs.settings.interval,
+      width: widthById.get(row.id) ?? 110,
+      fluid: Boolean(fluid),
+      gridRow: placement?.row ?? 0,
+      gridColumn: placement?.column ?? 0,
+      openStock: id => { setExpanded(false); openStock(id) },
+      onContextMenu: openMenu,
+      onUnpin: id => store.toggleTicker(id),
+      registerChip,
+      onOverflow: grow,
+      localeVersion,
+    })
+  }
 
   const hiddenNames = overflow.map(row => label(row, cached[row.id])).join('、')
   const inline = layout.inline
@@ -324,7 +331,7 @@ function TickerStrip({ layout, state, rows, openStock, store, localeVersion }) {
     'data-up-color': prefs.settings.upColor, role: 'group', 'aria-label': t('ticker.group'), ref: root,
     style,
     onContextMenu: event => event.preventDefault(),
-  }, h('style', null, stylesheet), visible.map(row => chip(row, false)),
+  }, h('style', null, stylesheet), visible.map((row, index) => chip(row, false, index)),
   grid.over && h('button', {
     type: 'button', className: 'sw-ticker-more', ref: trigger, 'aria-controls': expanded ? menuId : undefined,
     'aria-expanded': expanded, 'aria-label': t('ticker.more', { count: overflow.length }), title: hiddenNames,

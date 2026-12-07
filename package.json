@@ -1,6 +1,6 @@
 {
   "name": "dsh-stock-watch",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "private": true,
   "type": "module",
   "description": "A and Hong Kong stock watchlist for DeepSeek Harness",

@@ -89,6 +89,15 @@ export function gridLayout(widths, { available, rows = 1, gap = GAP, columnsMax 
   return { show: 0, over: total > 0, columns: 1, rows: 1 }
 }
 
+/**
+ * Grid cell for the chip at `index` in a row-major grid of `columns`. Chips get
+ * explicit cells so the badge's extra narrow column never absorbs one of them.
+ */
+export function gridPlacement(index, columns) {
+  const width = Math.max(1, columns)
+  return { row: Math.floor(index / width) + 1, column: (index % width) + 1 }
+}
+
 export function quoteSymbols(prefs, panelVisible, tickerVisible) {
   if (panelVisible) return prefs.rows.map(row => row.id)
   return tickerVisible ? prefs.ticker : []

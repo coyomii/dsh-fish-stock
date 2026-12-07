@@ -5,7 +5,7 @@ import { createProviders, FeedError, parseSina, parseTencent } from '../src/host
 import { marketWindow } from '../src/host/market-clock.js'
 import { createQuoteService } from '../src/host/service.js'
 import { createStore, PREFS } from '../src/client/state.js'
-import { quoteSymbols, chipWidth, gridLayout, rowsFor } from '../src/client/ticker-layout.js'
+import { quoteSymbols, chipWidth, gridLayout, gridPlacement, rowsFor } from '../src/client/ticker-layout.js'
 
 const time = Date.parse('2026-12-04T10:27:11+08:00')
 const beijing = '2026-12-04T'
@@ -243,6 +243,15 @@ test('the ticker fills a right-aligned grid and reports overflow separately', ()
     { show: 0, over: true, columns: 1, rows: 1 })
   assert.deepEqual(gridLayout(widths(3), { available: 400, rows: 1, gap: 6 }),
     { show: 3, over: false, columns: 3, rows: 1 })
+})
+
+test('chips take explicit row-major cells beside the badge column', () => {
+  assert.deepEqual(gridPlacement(0, 3), { row: 1, column: 1 })
+  assert.deepEqual(gridPlacement(2, 3), { row: 1, column: 3 })
+  assert.deepEqual(gridPlacement(3, 3), { row: 2, column: 1 })
+  assert.deepEqual(gridPlacement(5, 3), { row: 2, column: 3 })
+  assert.deepEqual(gridPlacement(6, 3), { row: 3, column: 1 })
+  assert.deepEqual(gridPlacement(1, 1), { row: 2, column: 1 })
 })
 
 test('chip rows are capped at two by the measured header height', () => {
