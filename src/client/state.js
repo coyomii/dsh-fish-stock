@@ -4,6 +4,22 @@ import { t } from './strings.js'
 export const PREFS = 'dsh-stock-watch/preferences-v1'
 const CACHE = 'dsh-stock-watch/quotes-v1'
 export const STATS = 'dsh-stock-watch/stats-v1'
+export const RECENTS = 'dsh-stock-watch/recents-v1'
+const MAX_RECENTS = 6
+
+function cleanRecents(value) {
+  const list = Array.isArray(value) ? value : []
+  const seen = new Set()
+  const out = []
+  for (const item of list) {
+    const tick = symbol(item?.id)
+    if (!tick || seen.has(tick.id)) continue
+    seen.add(tick.id)
+    out.push({ ...tick, name: cleanName(item.name) })
+    if (out.length >= MAX_RECENTS) break
+  }
+  return out
+}
 
 function read(storage, key) {
   try { return JSON.parse(storage.getItem(key) ?? 'null') } catch { return null }
@@ -56,12 +72,19 @@ export function createStore(storage) {
   const cached = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}
   let state = {
     prefs: cleanPrefs(read(storage, PREFS)), cached, stats: cleanStats(read(storage, STATS)),
+    recents: cleanRecents(read(storage, RECENTS)),
     live: {}, issues: [], loading: false, lastChecked: null, error: null,
   }
   const listeners = new Set()
   function patch(value) {
     state = { ...state, ...value }
     for (const notify of listeners) notify()
+  }
+
+  function remember(item) {
+    const next = cleanRecents([item, ...state.recents])
+    try { storage.setItem(RECENTS, JSON.stringify(next)) } catch { /* storage may be full */ }
+    patch({ recents: next })
   }
 
   function save(value) {
@@ -105,7 +128,9 @@ export function createStore(storage) {
         patch({ error: t('error.limit', { count: MAX_SYMBOLS }) })
         return false
       }
-      return save({ ...prefs, rows: [...prefs.rows, { ...tick, name: cleanName(item.name) }] })
+      const saved = save({ ...prefs, rows: [...prefs.rows, { ...tick, name: cleanName(item.name) }] })
+      if (saved) remember({ ...tick, name: cleanName(item.name) })
+      return saved
     },
     remove(id) {
       const { prefs } = state
@@ -231,6 +256,10 @@ export function createStore(storage) {
     resync() {
       const prefs = cleanPrefs(read(storage, PREFS))
       if (JSON.stringify(state.prefs) !== JSON.stringify(prefs)) patch({ prefs })
+    },
+    clearRecents() {
+      try { storage.setItem(RECENTS, '[]') } catch { /* storage may be unavailable */ }
+      patch({ recents: [] })
     },
   }
 }

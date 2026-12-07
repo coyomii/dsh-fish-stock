@@ -54,6 +54,9 @@ const zh = {
   'search.empty': '未找到标的。可试 SH.600519 或 HK.00700。',
   'search.emptyHint': '输入名称，或直接输入 SH.600519。',
   'search.added': '已添加',
+  'search.recent': '最近搜索',
+  'search.recentEmpty': '输入名称或代码开始搜索',
+  'action.clear': '清空',
 
   'sort.label': '排序',
   'sort.manual': '自选顺序',
@@ -189,6 +192,9 @@ const en = {
   'search.empty': 'No match. Try SH.600519 or HK.00700.',
   'search.emptyHint': 'Type a name, or a code like SH.600519.',
   'search.added': 'Added',
+  'search.recent': 'Recent',
+  'search.recentEmpty': 'Type a name or code to search',
+  'action.clear': 'Clear',
 
   'sort.label': 'Sort',
   'sort.manual': 'List order',

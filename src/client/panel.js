@@ -348,13 +348,25 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const [sort, setSort] = React.useState('manual')
     const queryRef = React.useRef(null)
     const listRef = React.useRef(null)
-    const { prefs, cached, live, issues, loading, lastChecked, error, stats } = state
+    const searchRef = React.useRef(null)
+    const panelRef = React.useRef(null)
+    const { prefs, cached, live, issues, loading, lastChecked, error, stats, recents } = state
 
     React.useEffect(() => {
       if (tab.visible) return watchPanel()
     }, [tab.visible])
     React.useEffect(() => {
       if (searching) queryRef.current?.focus()
+    }, [searching])
+    React.useEffect(() => {
+      if (!searching) return
+      const outside = event => {
+        if (searchRef.current?.contains(event.target)) return
+        if (event.target.closest?.('[data-search-trigger]')) return
+        setSearching(false)
+      }
+      document.addEventListener('pointerdown', outside, true)
+      return () => document.removeEventListener('pointerdown', outside, true)
     }, [searching])
     React.useEffect(() => {
       const trimmed = query.trim()
@@ -426,6 +438,17 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       }
     }
 
+    function closeSearch() {
+      setSearching(false)
+      requestAnimationFrame(() => panelRef.current?.querySelector('[data-search-trigger]')?.focus({ preventScroll: true }))
+    }
+
+    function openRecent(id) {
+      setSelected(id)
+      setPendingRemove(null)
+      closeSearch()
+    }
+
     const openRowMenu = React.useCallback((row, event) => {
       setRowMenu({ rowId: row.id, x: event.clientX, y: event.clientY })
     }, [])
@@ -439,7 +462,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       })
     }, [])
 
-    return h('section', { className: 'sw-panel', 'data-stock-watch': '', 'data-up-color': prefs.settings.upColor, 'aria-label': t('panel.label') },
+    return h('section', { className: 'sw-panel', 'data-stock-watch': '', 'data-up-color': prefs.settings.upColor, 'aria-label': t('panel.label'), ref: panelRef },
       h('style', null, stylesheet),
       h('div', { className: 'sw-toolbar' },
         h('label', { className: 'sw-sort' },
@@ -449,26 +472,45 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             h('option', { value: 'rise' }, t('sort.rise')),
             h('option', { value: 'fall' }, t('sort.fall')))),
         h('div', { className: 'sw-tools' },
-          h(IconButton, { name: 'plus', label: t('action.add'), active: searching, 'aria-expanded': searching, onClick: () => { setShowSettings(false); setSearching(!searching) } }),
+          h(IconButton, { name: 'plus', label: t('action.add'), active: searching, 'aria-expanded': searching, 'data-search-trigger': '', onClick: () => { setShowSettings(false); setSearching(!searching) } }),
           h(IconButton, { name: 'refresh', label: t('action.refresh'), disabled: loading || !rows.length, onClick: () => void refresh() }),
           h(IconButton, { name: 'settings', label: t('action.settings'), active: showSettings, 'aria-expanded': showSettings, onClick: () => { setSearching(false); setShowSettings(!showSettings) } }))),
       showSettings
         ? h('div', { className: 'sw-settings-scroll' }, h(SettingsView, { prefs, cached, stats, store, onDone: () => setShowSettings(false) }))
         : h(React.Fragment, null,
-          searching && h('div', { className: 'sw-card' },
-            h('form', { className: 'sw-search', role: 'search', onSubmit: e => { e.preventDefault(); const first = [...candidates.values()].find(row => !watched.has(row.id)); if (first) add(first) } },
-              icon('search'),
-              h('input', { autoComplete: 'off', maxLength: 48, placeholder: t('search.placeholder'), 'aria-label': t('search.label'), value: query, ref: queryRef,
-                onChange: e => setQuery(e.target.value),
-                onKeyDown: e => { if (e.key === 'Escape') { e.stopPropagation(); setSearching(false) } } }),
-              h(IconButton, { name: 'close', label: t('action.closeSearch'), onClick: () => setSearching(false) })),
-            waiting && h('p', { className: 'sw-message', role: 'status' }, t('search.waiting')),
-            !waiting && resultForQuery.issue && trimmedQuery && h('p', { className: 'sw-message' }, t('search.failed', { reason: reasonText(resultForQuery.issue) })),
-            !waiting && !resultForQuery.issue && !candidates.size && h('p', { className: 'sw-message' },
-              query.trim() ? t('search.empty') : t('search.emptyHint')),
-            candidates.size > 0 && h('ul', { className: 'sw-results' }, [...candidates.values()].map(row =>
-              h('li', { key: row.id }, h('button', { type: 'button', onClick: () => add(row), disabled: watched.has(row.id) },
-                h('span', null, row.name || row.id), h('small', null, watched.has(row.id) ? t('search.added') : row.id), icon('plus')))))),
+          searching && h('div', {
+            className: 'sw-search-pop', role: 'dialog', 'aria-label': t('search.label'), ref: searchRef,
+          },
+          h('form', { className: 'sw-search', role: 'search', onSubmit: e => { e.preventDefault(); const first = [...candidates.values()].find(row => !watched.has(row.id)); if (first) add(first) } },
+            icon('search'),
+            h('input', { autoComplete: 'off', maxLength: 48, placeholder: t('search.placeholder'), 'aria-label': t('search.label'), value: query, ref: queryRef,
+              onChange: e => setQuery(e.target.value),
+              onKeyDown: e => { if (e.key === 'Escape') { e.stopPropagation(); closeSearch() } } }),
+            h(IconButton, { name: 'close', label: t('action.closeSearch'), onClick: closeSearch })),
+          waiting && h('p', { className: 'sw-message', role: 'status' }, t('search.waiting')),
+          !waiting && resultForQuery.issue && trimmedQuery && h('p', { className: 'sw-message' }, t('search.failed', { reason: reasonText(resultForQuery.issue) })),
+          !waiting && !resultForQuery.issue && !candidates.size && trimmedQuery && h('p', { className: 'sw-message' }, t('search.empty')),
+          candidates.size > 0 && h('ul', { className: 'sw-results' }, [...candidates.values()].map(row =>
+            h('li', { key: row.id }, h('button', { type: 'button', onClick: () => add(row), disabled: watched.has(row.id) },
+              h('span', null, row.name || row.id), h('small', null, watched.has(row.id) ? t('search.added') : row.id), icon('plus'))))),
+          !trimmedQuery && h('div', { className: 'sw-recent' },
+            h('div', { className: 'sw-recent-head' },
+              h('span', null, t('search.recent')),
+              recents.length > 0 && h('button', {
+                type: 'button', className: 'sw-text', onClick: () => store.clearRecents(),
+              }, t('action.clear'))),
+            recents.length > 0
+              ? h('ul', { className: 'sw-recent-list' }, recents.map(item => {
+                const watchedItem = watched.has(item.id)
+                return h('li', { key: item.id }, h('button', {
+                  type: 'button', className: 'sw-recent-row',
+                  onClick: () => { if (watchedItem) openRecent(item.id); else add(item) },
+                },
+                h('span', { className: 'sw-recent-name' }, item.name || item.id),
+                h('small', null, item.id),
+                watchedItem ? h('small', { className: 'sw-recent-tag' }, t('search.added')) : icon('plus')))
+              }))
+              : h('p', { className: 'sw-message' }, t('search.recentEmpty')))),
           h(BreadthSummary, { breadth }),
           rows.length > 0 && h('div', { className: 'sw-columns' },
             h('span', null, t('columns.name')), h('span', null, t('columns.price')), h('span', null, t('columns.change'))),

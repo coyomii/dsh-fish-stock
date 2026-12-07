@@ -3,7 +3,7 @@ import test from 'node:test'
 import { MAX_SYMBOLS, symbol } from '../src/shared/model.js'
 import { createQuoteService } from '../src/host/service.js'
 import { MARKET_FEEDS, FEED_NAMES } from '../src/host/providers.js'
-import { createStore, parseImport, PREFS, STATS } from '../src/client/state.js'
+import { createStore, parseImport, PREFS, RECENTS, STATS } from '../src/client/state.js'
 import { quoteStatus, quoteTimeLabel, sameSession, shouldFlash, summarizeQuotes } from '../src/client/view.js'
 
 const time = Date.parse('2026-12-04T10:30:00+08:00')
@@ -186,6 +186,24 @@ test('the breadth summary counts up, down and flat and skips rows without a quot
   assert.deepEqual(summarizeQuotes(rows, cached), { up: 1, down: 1, flat: 2 })
   assert.deepEqual(summarizeQuotes([], {}), { up: 0, down: 0, flat: 0 })
   assert.deepEqual(summarizeQuotes(rows, { 'SH.600519': { last: null } }), { up: 0, down: 0, flat: 0 })
+})
+
+test('recently added symbols are remembered, deduplicated and capped', () => {
+  const storage = memoryStorage()
+  const store = createStore(storage)
+  store.add({ id: 'SH.600519', name: '贵州茅台' })
+  store.add({ id: 'SZ.000001', name: '平安银行' })
+  assert.deepEqual(store.get().recents.map(item => item.id), ['SZ.000001', 'SH.600519'])
+  store.remove('SH.600519')
+  store.add({ id: 'SH.600519', name: '贵州茅台' })
+  assert.deepEqual(store.get().recents.map(item => item.id), ['SH.600519', 'SZ.000001'])
+  assert.equal(JSON.parse(storage.getItem(RECENTS)).length, 2)
+  for (const id of ['SH.600000', 'SZ.000002', 'HK.00700', 'SZ.300750', 'SH.601318']) store.add({ id })
+  assert.equal(store.get().recents.length, 6)
+  assert.equal(store.get().recents[0].id, 'SH.601318')
+  store.clearRecents()
+  assert.equal(store.get().recents.length, 0)
+  assert.equal(storage.getItem(RECENTS), '[]')
 })
 
 test('an unrecognized import leaves the watchlist unchanged', () => {

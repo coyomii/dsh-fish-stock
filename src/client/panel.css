@@ -13,6 +13,7 @@
   --sw-down: var(--sw-green);
   display: flex;
   flex-direction: column;
+  position: relative;
   height: 100%;
   overflow: hidden;
   box-sizing: border-box;
@@ -225,7 +226,14 @@
 .sw-danger { color: var(--sw-red) !important; }
 
 /* Search, settings and empty states keep their earlier layout. */
-.sw-card { flex: none; border: 1px solid var(--sw-line); border-radius: 9px; margin: 0 14px 8px; padding: 7px; background: var(--sw-paper); }
+.sw-search-pop {
+  position: absolute; top: 44px; left: 12px; right: 12px; z-index: 40;
+  padding: 8px; border-radius: 10px;
+  background: var(--dsw-alias-bg-base, #fff);
+  border: 1px solid var(--dsw-alias-border-l3, #e0e8ef);
+  box-shadow: 0 12px 32px #18243b30;
+  max-height: min(380px, 72%); overflow-y: auto;
+}
 .sw-search { display: flex; align-items: center; gap: 5px; }
 .sw-search input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 5px 2px; }
 .sw-search > svg { flex-shrink: 0; color: var(--sw-muted); width: 14px; height: 14px; }
@@ -239,6 +247,21 @@
 .sw-results button svg { width: 13px; height: 13px; flex-shrink: 0; }
 .sw-results button:not(:disabled):hover { background: color-mix(in srgb, var(--sw-accent) 9%, transparent); }
 .sw-results small { color: var(--sw-muted); }
+.sw-recent { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--sw-line); }
+.sw-recent-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 4px; color: var(--sw-muted); font-size: 11px;
+}
+.sw-recent-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.sw-recent-row {
+  width: 100%; display: flex; align-items: center; gap: 6px; text-align: start;
+  border: 0; border-radius: 5px; background: transparent; padding: 5px 6px;
+}
+.sw-recent-row:not(:disabled):hover { background: color-mix(in srgb, var(--sw-accent) 9%, transparent); }
+.sw-recent-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.sw-recent-row small { color: var(--sw-muted); font-variant-numeric: tabular-nums; }
+.sw-recent-row svg { width: 13px; height: 13px; flex: none; }
+.sw-recent-tag { flex: none; opacity: .8; }
 .sw-empty { padding: 24px 14px; text-align: center; }
 .sw-empty-icon {
   display: inline-grid; place-items: center; width: 45px; height: 45px; border-radius: 14px;
