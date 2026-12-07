@@ -109,7 +109,7 @@ const label = (row, quote) => quote?.name || row.name || row.id
  * name keeps its room without a separate text badge.
  */
 const TickerChip = React.memo(function TickerChip(
-  { row, quote, live, interval, width, fluid, gridRow, gridColumn, openStock, onContextMenu, onUnpin, registerChip, onOverflow, localeVersion },
+  { row, quote, live, interval, width, fluid, gridRow, gridColumn, openStock, onContextMenu, onUnpin, onReorder, registerChip, onOverflow, localeVersion },
 ) {
   const flash = useFlash(quote?.last)
   const name = label(row, quote)
@@ -135,6 +135,17 @@ const TickerChip = React.memo(function TickerChip(
   return h('div', {
     className: 'sw-ticker-chip', 'data-flash': flash || undefined, 'data-side': side,
     style: fluid ? undefined : { width: width + 'px', gridRow: String(gridRow), gridColumn: String(gridColumn) },
+    draggable: true,
+    onDragStart: event => {
+      event.dataTransfer.effectAllowed = 'move'
+      event.dataTransfer.setData('text/plain', row.id)
+    },
+    onDragOver: event => { event.preventDefault(); event.dataTransfer.dropEffect = 'move' },
+    onDrop: event => {
+      event.preventDefault()
+      const source = event.dataTransfer.getData('text/plain')
+      if (source && source !== row.id) onReorder(source, row.id)
+    },
   },
   h('button', {
     type: 'button', className: 'sw-ticker-flag', 'data-kind': status ? statusKind(status) : 'none',
@@ -164,6 +175,7 @@ const TickerChip = React.memo(function TickerChip(
   && previous.row === next.row
   && previous.localeVersion === next.localeVersion
   && previous.onOverflow === next.onOverflow
+  && previous.onReorder === next.onReorder
   && previous.openStock === next.openStock)
 
 function TickerMenu({ anchor, name, onClose, onOpen, onUnpin, onRemove }) {
@@ -294,6 +306,11 @@ function TickerStrip({ layout, state, rows, openStock, store, localeVersion }) {
     })
   }, [])
 
+  const reorder = React.useCallback((sourceId, targetId) => {
+    const index = rows.findIndex(row => row.id === targetId)
+    if (index >= 0) store.moveTickerTo(sourceId, index)
+  }, [rows, store])
+
   const chip = (row, fluid, index) => {
     const placement = fluid ? null : gridPlacement(index, grid.columns)
     return h(TickerChip, {
@@ -309,6 +326,7 @@ function TickerStrip({ layout, state, rows, openStock, store, localeVersion }) {
       openStock: id => { setExpanded(false); openStock(id) },
       onContextMenu: openMenu,
       onUnpin: id => store.toggleTicker(id),
+      onReorder: reorder,
       registerChip,
       onOverflow: grow,
       localeVersion,

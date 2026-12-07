@@ -170,8 +170,8 @@
 .sw-fact dd { font-weight: 620; text-align: end; }
 .sw-detail-times { display: grid; gap: 2px; margin-top: 4px; font-size: 11px; color: var(--sw-muted); font-variant-numeric: tabular-nums; }
 .sw-menu {
-  position: absolute; inset-inline-end: 0; top: calc(100% + 4px);
-  z-index: 6; min-width: 132px; display: grid; gap: 2px; padding: 4px;
+  position: fixed;
+  z-index: 60; min-width: 150px; display: grid; gap: 2px; padding: 4px;
   background: var(--dsw-alias-bg-base, #fff);
   border: 1px solid var(--dsw-alias-border-l3, #e0e8ef); border-radius: 8px;
   box-shadow: 0 8px 22px #18243b26;

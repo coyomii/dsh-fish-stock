@@ -31,6 +31,8 @@ const zh = {
   'action.moveDownNamed': '下移 {name}',
   'action.tickerOn': '取消固定行情',
   'action.tickerOff': '固定到对话栏',
+  'action.tickerMoveUp': '对话栏前移',
+  'action.tickerMoveDown': '对话栏后移',
 
   'settings.interval': '盘中刷新',
   'settings.interval.option': '{seconds} 秒',
@@ -164,6 +166,8 @@ const en = {
   'action.moveDownNamed': 'Move {name} down',
   'action.tickerOn': 'Unpin from composer',
   'action.tickerOff': 'Pin to composer',
+  'action.tickerMoveUp': 'Move up in the pin bar',
+  'action.tickerMoveDown': 'Move down in the pin bar',
 
   'settings.interval': 'Session refresh',
   'settings.interval.option': '{seconds}s',
