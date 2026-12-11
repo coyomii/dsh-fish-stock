@@ -87,6 +87,11 @@
   border: 1px solid var(--sw-line); background: transparent; color: var(--sw-muted);
 }
 .sw-group-add svg { width: 13px; height: 13px; }
+.sw-group-ok {
+  flex: none; height: 28px; padding: 0 12px; border: 0; border-radius: 7px;
+  background: var(--sw-accent); color: #fff; font-size: 12px; cursor: pointer;
+}
+.sw-group-ok:hover { filter: brightness(1.06); }
 .sw-group-add:hover { color: var(--sw-fg); background: var(--sw-paper); }
 .sw-col {
   display: inline-flex; align-items: center; gap: 2px; min-width: 0;
@@ -118,9 +123,9 @@
 .sw-breadth [data-side="flat"] { background: color-mix(in srgb, var(--sw-muted) 55%, transparent); }
 .sw-breadth [data-side="empty"] { background: transparent; }
 
-.sw-group-edit-row { flex: none; padding: 0 14px 6px; }
+.sw-group-edit-row { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 14px 6px; }
 .sw-group-input {
-  width: 100%; height: 28px; padding: 0 8px; border-radius: 7px;
+  flex: 1 1 auto; min-width: 0; height: 28px; padding: 0 8px; border-radius: 7px;
   border: 1px solid var(--sw-accent); background: var(--sw-paper);
   font-size: 12px;
 }

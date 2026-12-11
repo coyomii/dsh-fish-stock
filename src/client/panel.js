@@ -584,7 +584,6 @@ export function createPanel({ store, api, refresh, watchPanel }) {
           if (event.key === 'Enter') { event.preventDefault(); commitGroupDraft() }
           else if (event.key === 'Escape') { event.stopPropagation(); setGroupDraft(null) }
         },
-        onBlur: () => setGroupDraft(null),
       })
     }
 
@@ -701,7 +700,10 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 breadth.down > 0 && h('span', { key: 'down', 'data-side': 'down', style: { flexGrow: breadth.down } }),
                 breadth.flat > 0 && h('span', { key: 'flat', 'data-side': 'flat', style: { flexGrow: breadth.flat } }),
               ].filter(Boolean)),
-          groupDraft && h('div', { className: 'sw-group-edit-row' }, groupInput()),
+          groupDraft && h('div', { className: 'sw-group-edit-row' },
+            groupInput(),
+            h('button', { type: 'button', className: 'sw-group-ok', onClick: () => commitGroupDraft() }, t('action.confirm')),
+            h('button', { type: 'button', className: 'sw-text', onClick: () => setGroupDraft(null) }, t('action.cancel'))),
           groupDelete && (() => {
             const target = groups.find(group => group.id === groupDelete)
             if (!target) return null
