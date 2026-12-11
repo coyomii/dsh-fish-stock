@@ -129,7 +129,7 @@ function Menu({ x, y, items, onClose, anchor }) {
  * menu instead of the outside handler swallowing the pointerdown and the click
  * reopening it.
  */
-function SortMenu({ x, y, anchor, sort, editing, onSelect, onSave, onClose }) {
+function SortMenu({ x, y, anchor, sort, editing, canEdit, onSelect, onSave, onClose }) {
   const root = React.useRef(null)
   const [point, setPoint] = React.useState({ left: x, top: y })
   React.useLayoutEffect(() => {
@@ -184,7 +184,7 @@ function SortMenu({ x, y, anchor, sort, editing, onSelect, onSave, onClose }) {
   h('button', {
     type: 'button', role: 'menuitem', className: 'sw-sort-label',
     title: dimension.key === 'manual' && sort === 'manual' && !editing ? t('order.editHint') : undefined,
-    disabled: editing && dimension.key !== 'manual' || undefined,
+    disabled: (editing && dimension.key !== 'manual') || (dimension.key === 'manual' && sort === 'manual' && !editing && !canEdit) || undefined,
     onClick: () => { onSelect(dimension.mode); onClose('action') },
   }, (isActive(dimension) ? '✓ ' : '') + dimension.label),
   dimension.directions && !editing && h('button', {
@@ -538,6 +538,8 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const listRef = React.useRef(null)
     const searchRef = React.useRef(null)
     const panelRef = React.useRef(null)
+    const breadthRef = React.useRef(null)
+    const [popTop, setPopTop] = React.useState(null)
     const scrollByGroup = React.useRef(new Map())
     const { prefs, cached, live, issues, loading, lastChecked, error, stats, recents } = state
 
@@ -722,6 +724,8 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     }, [])
 
     const saveOrderEdit = React.useCallback(() => {
+      dragRef.current = null
+      setDragId(null)
       store.setGroupOrder(draftOrder)
       setEditing(false)
     }, [draftOrder, store])
@@ -770,8 +774,21 @@ export function createPanel({ store, api, refresh, watchPanel }) {
         cancelOrderEdit()
       }
       document.addEventListener('keydown', onKey, true)
-      return () => document.removeEventListener('keydown', onKey, true)
-    }, [editing, cancelOrderEdit])
+      window.addEventListener('pointerup', endDrag)
+      window.addEventListener('pointercancel', endDrag)
+      return () => {
+        document.removeEventListener('keydown', onKey, true)
+        window.removeEventListener('pointerup', endDrag)
+        window.removeEventListener('pointercancel', endDrag)
+      }
+    }, [editing, cancelOrderEdit, endDrag])
+    React.useLayoutEffect(() => {
+      if (!searching) return
+      const panel = panelRef.current
+      const row = breadthRef.current
+      if (!panel || !row) return
+      setPopTop(row.getBoundingClientRect().bottom - panel.getBoundingClientRect().top + 4)
+    }, [searching, Boolean(groupDraft), Boolean(groupDelete), groups.length])
     const updateStripEdges = React.useCallback(() => {
       const node = stripRef.current
       if (!node) return
@@ -849,7 +866,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             : h('div', { className: 'sw-toolbar' },
               h(IconButton, { name: 'search', label: t('action.search'), onClick: () => { setShowSettings(false); setSearching(true) } }),
               h('div', { className: 'sw-spacer' }),
-              h(IconButton, { name: 'sort', label: t('sort.label'), active: sort !== 'manual', 'aria-expanded': Boolean(sortMenu), onClick: event => { if (sortMenu) setSortMenu(null); else openSortMenu(event.currentTarget) } }),
+              h(IconButton, { name: 'sort', label: t('sort.label'), active: sort !== 'manual' || editing, 'aria-expanded': Boolean(sortMenu), onClick: event => { if (sortMenu) setSortMenu(null); else openSortMenu(event.currentTarget) } }),
               h(IconButton, { name: 'refresh', label: t('action.refresh'), disabled: loading || !rows.length, onClick: () => void refresh() }),
               h(IconButton, { name: 'settings', label: t('action.settings'), active: showSettings, 'aria-expanded': showSettings, onClick: () => { setSearching(false); setShowSettings(!showSettings) } })),
           h('div', { className: 'sw-group-wrap' },
@@ -873,7 +890,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               type: 'button', className: 'sw-group-add',
               title: t('group.new'), 'aria-label': t('group.new'), onClick: () => startCreate(),
             }, icon('plus'))),
-          h('div', { className: 'sw-breadth-row' },
+          h('div', { className: 'sw-breadth-row', ref: breadthRef },
             h('div', {
               className: 'sw-breadth', role: 'img',
               'aria-label': t('summary.label', breadth), title: t('summary.label', breadth),
@@ -908,6 +925,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
           })(),
           searching && h('div', {
             className: 'sw-search-pop', role: 'dialog', 'aria-label': t('search.label'), ref: searchRef,
+              style: { top: (popTop ?? 92) + 'px' },
           },
           h('p', { className: 'sw-search-hint' }, t('group.addTo', { name: groupName(activeGroup) })),
           waiting && h('p', { className: 'sw-message', role: 'status' }, t('search.waiting')),
@@ -1048,7 +1066,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             })
           })(),
           sortMenu && h(SortMenu, {
-            x: sortMenu.x, y: sortMenu.y, anchor: sortMenu.anchor ?? null, sort, editing,
+            x: sortMenu.x, y: sortMenu.y, anchor: sortMenu.anchor ?? null, sort, editing, canEdit: activeGroup.ids.length >= 2,
             onSelect: value => {
               if (value !== 'manual') { setSort(value); return }
               const action = manualSortAction(sort, editing)
