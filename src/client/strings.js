@@ -21,6 +21,8 @@ const zh = {
   'action.closeSearch': '关闭搜索',
   'action.cancel': '取消',
   'action.remove': '移除',
+  'action.removeGroup': '从当前分组移除',
+  'action.removeAll': '从所有分组移除',
   'action.pin': '置顶',
   'action.unpin': '取消置顶',
   'action.moveUp': '上移',
@@ -119,6 +121,7 @@ const zh = {
   'row.quote': '行情 {time}',
   'row.fetched': '获取 {time}',
   'row.confirm': '移除这只自选？',
+  'row.confirmAll': '从所有分组移除这只自选？',
 
   'menu.label': '{name} 快捷操作',
   'menu.open': '打开详情',
@@ -183,6 +186,8 @@ const en = {
   'action.closeSearch': 'Close search',
   'action.cancel': 'Cancel',
   'action.remove': 'Remove',
+  'action.removeGroup': 'Remove from this group',
+  'action.removeAll': 'Remove from all groups',
   'action.pin': 'Pin',
   'action.unpin': 'Unpin',
   'action.moveUp': 'Move up',
@@ -281,6 +286,7 @@ const en = {
   'row.quote': 'Quote {time}',
   'row.fetched': 'Fetched {time}',
   'row.confirm': 'Remove this stock?',
+  'row.confirmAll': 'Remove this stock from every group?',
 
   'menu.label': 'Actions for {name}',
   'menu.open': 'Open details',

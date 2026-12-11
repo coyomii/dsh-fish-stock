@@ -116,7 +116,7 @@ function Menu({ x, y, items, onClose }) {
  * Actions shared by a row's context menu and the sheet's more menu: pin the row,
  * reorder the list, reorder the pinned ticker (only when pinned) and remove.
  */
-function rowActions({ row, pinned, position, length, tickerIndex, tickerLength, onTicker, groupCount, store, onRemove, onMoveTo }) {
+function rowActions({ row, pinned, position, length, tickerIndex, tickerLength, onTicker, groupCount, memberships, store, onRemove, onRemoveAll, onMoveTo }) {
   const actions = [
     {
       key: 'ticker',
@@ -137,7 +137,15 @@ function rowActions({ row, pinned, position, length, tickerIndex, tickerLength, 
     )
   }
   actions.push({ key: 'sep', separator: true })
-  actions.push({ key: 'remove', label: t('action.remove'), danger: true, onSelect: onRemove })
+  actions.push({
+    key: 'remove',
+    label: memberships > 1 ? t('action.removeGroup') : t('action.remove'),
+    danger: true,
+    onSelect: onRemove,
+  })
+  if (memberships > 1) {
+    actions.push({ key: 'remove-all', label: t('action.removeAll'), danger: true, onSelect: onRemoveAll })
+  }
   return actions
 }
 
@@ -203,8 +211,8 @@ function BreadthSummary({ breadth }) {
 
 /** Bottom sheet: the selected stock's facts, pinned in place under the list. */
 function Detail({
-  row, quote, pinned, position, length, tickerIndex, tickerLength, groupCount,
-  onTicker, confirm, store, onClose, onRequestRemove, onCancelRemove, onMoveTo, localeVersion,
+  row, quote, pinned, position, length, tickerIndex, tickerLength, groupCount, memberships,
+  onTicker, confirm, confirmScope, store, onClose, onRequestRemove, onCancelRemove, onMoveTo, localeVersion,
 }) {
   const [menuAt, setMenuAt] = React.useState(null)
   const more = React.useRef(null)
@@ -266,14 +274,14 @@ function Detail({
           title: t('action.closeDetail'), 'aria-label': t('action.closeDetail'), onClick: onClose,
         }, '×'))),
     confirm && h('div', { className: 'sw-confirm', role: 'alert', ref: confirmRef },
-      h('span', null, t('row.confirm')),
+      h('span', null, confirmScope === 'all' ? t('row.confirmAll') : t('row.confirm')),
       h('button', {
         type: 'button', className: 'sw-text',
         onClick: () => { onCancelRemove(); more.current?.focus({ preventScroll: true }) },
       }, t('action.cancel')),
       h('button', {
         type: 'button', className: 'sw-text sw-danger',
-        onClick: () => { store.remove(row.id); onCancelRemove() },
+        onClick: () => { store.remove(row.id, confirmScope); onCancelRemove() },
       }, t('action.remove'))),
     h('div', { className: 'sw-facts' },
       facts.map(([label, value], index) => h('div', { key: index, className: 'sw-fact' },
@@ -286,8 +294,10 @@ function Detail({
     menuAt && h(Menu, {
       x: menuAt.x, y: menuAt.y,
       items: rowActions({
-        row, pinned, position, length, tickerIndex, tickerLength, onTicker, groupCount, store,
-        onRemove: onRequestRemove, onMoveTo: requestMove,
+        row, pinned, position, length, tickerIndex, tickerLength, onTicker, groupCount, memberships, store,
+        onRemove: () => onRequestRemove('group'),
+        onRemoveAll: () => onRequestRemove('all'),
+        onMoveTo: requestMove,
       }),
       onClose: closeMenu,
     }))
@@ -461,9 +471,10 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const candidates = new Map()
     if (normalized) candidates.set(normalized.id, normalized)
     if (!waiting) for (const row of resultForQuery.matches) candidates.set(row.id, row)
-    const watched = new Set(prefs.rows.map(row => row.id))
     const groups = prefs.groups
     const activeGroup = groups.find(group => group.id === prefs.activeGroup) ?? groups[0]
+    const watched = new Set(activeGroup.ids)
+    const membershipsOf = id => groups.filter(group => group.ids.includes(id)).length
     const rowsById = new Map(prefs.rows.map(row => [row.id, row]))
     const baseRows = activeGroup.ids.map(id => rowsById.get(id)).filter(Boolean)
     const position = new Map(activeGroup.ids.map((id, index) => [id, index]))
@@ -731,11 +742,13 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             position: position.get(selectedRow.id), length: activeGroup.ids.length,
             tickerIndex: prefs.ticker.indexOf(selectedRow.id), tickerLength: prefs.ticker.length,
             groupCount: groups.length,
+            memberships: membershipsOf(selectedRow.id),
             onTicker: prefs.ticker.includes(selectedRow.id),
-            confirm: pendingRemove === selectedRow.id,
+            confirm: pendingRemove?.id === selectedRow.id,
+            confirmScope: pendingRemove?.scope ?? 'group',
             store, localeVersion,
             onClose: () => { setSelected(null); setPendingRemove(null) },
-            onRequestRemove: () => setPendingRemove(selectedRow.id),
+            onRequestRemove: scope => setPendingRemove({ id: selectedRow.id, scope }),
             onCancelRemove: () => setPendingRemove(null),
             onMoveTo: (x, y) => openMoveMenu(selectedRow.id, x, y),
           }),
@@ -750,8 +763,10 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 tickerIndex: prefs.ticker.indexOf(row.id), tickerLength: prefs.ticker.length,
                 onTicker: prefs.ticker.includes(row.id),
                 groupCount: groups.length,
+                memberships: membershipsOf(row.id),
                 store,
-                onRemove: () => { setSelected(row.id); setPendingRemove(row.id) },
+                onRemove: () => { setSelected(row.id); setPendingRemove({ id: row.id, scope: 'group' }) },
+                onRemoveAll: () => { setSelected(row.id); setPendingRemove({ id: row.id, scope: 'all' }) },
                 onMoveTo: () => openMoveMenu(row.id, rowMenu.x, rowMenu.y),
               }),
               onClose: closeRowMenu,

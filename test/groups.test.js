@@ -103,10 +103,12 @@ test('moving a stock between groups removes it from the source', () => {
   store.add(hk)
   const tech = store.createGroup('科技')
   store.add(third)
+  store.setActiveGroup(DEFAULT_GROUP)
   store.moveToGroup(item.id, tech.id)
   let prefs = store.get().prefs
   assert.deepEqual(prefs.groups[0].ids, [hk.id])
   assert.deepEqual(prefs.groups.find(group => group.id === tech.id).ids, [third.id, item.id])
+  store.setActiveGroup(DEFAULT_GROUP)
   assert.equal(store.moveToGroup(item.id, tech.id), false)
   store.remove(hk.id)
   prefs = store.get().prefs
@@ -119,6 +121,44 @@ test('up and down only reorder the active group', () => {
   store.add(hk)
   store.move(hk.id, -1)
   assert.deepEqual(store.get().prefs.groups[0].ids, [hk.id, item.id])
+})
+
+test('the same stock can join several groups', () => {
+  const store = createStore(memoryStorage())
+  store.add(item)
+  const tech = store.createGroup('科技')
+  assert.equal(store.add(item), true)
+  const prefs = store.get().prefs
+  assert.equal(prefs.rows.length, 1)
+  assert.deepEqual(prefs.groups.find(group => group.id === tech.id).ids, [item.id])
+  assert.deepEqual(prefs.groups[0].ids, [item.id])
+  assert.equal(store.add(item), false)
+})
+
+test('removing from one group keeps the stock in the others', () => {
+  const store = createStore(memoryStorage())
+  store.add(item)
+  const tech = store.createGroup('科技')
+  store.add(item)
+  store.setActiveGroup('default')
+  store.remove(item.id, 'group')
+  const prefs = store.get().prefs
+  assert.deepEqual(prefs.groups[0].ids, [])
+  assert.deepEqual(prefs.groups.find(group => group.id === tech.id).ids, [item.id])
+  assert.equal(prefs.rows.length, 1)
+})
+
+test('removing from all groups drops the row and its pin', () => {
+  const store = createStore(memoryStorage())
+  store.add(item)
+  store.createGroup('科技')
+  store.add(item)
+  store.pin(item.id)
+  store.remove(item.id, 'all')
+  const prefs = store.get().prefs
+  assert.equal(prefs.rows.length, 0)
+  assert.deepEqual(prefs.groups[0].ids, [])
+  assert.equal(prefs.pinned, null)
 })
 
 test('import adds symbols to the active group', () => {

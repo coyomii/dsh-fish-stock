@@ -56,13 +56,12 @@ export function parseImport(value) {
 }
 
 /**
- * Groups own ordered id lists; the rows stay the master table. Missing or
- * duplicated memberships collapse into the default group, which always exists
- * and always sorts first.
+ * Groups own ordered id lists; the rows stay the master table. A stock may
+ * appear in several groups but only once per group. Missing memberships
+ * collapse into the default group, which always exists and sorts first.
  */
 function cleanGroups(value, rows) {
   const byId = new Map(rows.map(row => [row.id, row]))
-  const seen = new Set()
   const groups = []
   for (const item of Array.isArray(value) ? value : []) {
     if (groups.length >= MAX_GROUPS - 1) break
@@ -70,8 +69,7 @@ function cleanGroups(value, rows) {
     if (!id || groups.some(group => group.id === id)) continue
     const ids = []
     for (const raw of Array.isArray(item.ids) ? item.ids : []) {
-      if (!byId.has(raw) || seen.has(raw)) continue
-      seen.add(raw)
+      if (!byId.has(raw) || ids.includes(raw)) continue
       ids.push(raw)
     }
     groups.push({ id, name: cleanGroupName(item.name), ids })
@@ -79,11 +77,10 @@ function cleanGroups(value, rows) {
   const defaultItem = Array.isArray(value) ? value.find(item => item?.id === DEFAULT_GROUP) : null
   const defaultIds = []
   for (const raw of Array.isArray(defaultItem?.ids) ? defaultItem.ids : []) {
-    if (!byId.has(raw) || seen.has(raw)) continue
-    seen.add(raw)
-    defaultIds.push(raw)
+    if (byId.has(raw) && !defaultIds.includes(raw)) defaultIds.push(raw)
   }
-  for (const row of rows) if (!seen.has(row.id)) defaultIds.push(row.id)
+  const covered = new Set([...defaultIds, ...groups.flatMap(group => group.ids)])
+  for (const row of rows) if (!covered.has(row.id)) defaultIds.push(row.id)
   return [{ id: DEFAULT_GROUP, name: cleanGroupName(defaultItem?.name), ids: defaultIds }, ...groups]
 }
 
@@ -162,33 +159,43 @@ export function createStore(storage) {
     add(item) {
       const tick = symbol(item?.id)
       const { prefs } = state
-      if (!tick || prefs.rows.some(row => row.id === tick.id)) return false
-      if (prefs.rows.length >= MAX_SYMBOLS) {
+      if (!tick) return false
+      const group = prefs.groups.find(entry => entry.id === prefs.activeGroup) ?? prefs.groups[0]
+      if (group.ids.includes(tick.id)) return false
+      const known = prefs.rows.some(row => row.id === tick.id)
+      if (!known && prefs.rows.length >= MAX_SYMBOLS) {
         patch({ error: t('error.limit', { count: MAX_SYMBOLS }) })
         return false
       }
       const entry = { ...tick, name: cleanName(item.name) }
-      const target = prefs.groups.find(group => group.id === prefs.activeGroup) ?? prefs.groups[0]
-      const groups = prefs.groups.map(group => group.id === target.id
-        ? { ...group, ids: [...group.ids, tick.id] }
-        : group)
-      const saved = save({ ...prefs, rows: [...prefs.rows, entry], groups })
-      if (saved) remember(entry)
+      const rows = known ? prefs.rows : [...prefs.rows, entry]
+      const groups = prefs.groups.map(item2 => item2.id === group.id
+        ? { ...item2, ids: [...item2.ids, tick.id] }
+        : item2)
+      const saved = save({ ...prefs, rows, groups })
+      if (saved && !known) remember(entry)
       return saved
     },
-    remove(id) {
+    remove(id, scope = 'all') {
       const { prefs } = state
-      const rows = prefs.rows.filter(row => row.id !== id)
-      const groups = prefs.groups.map(group => ({ ...group, ids: group.ids.filter(member => member !== id) }))
+      const source = prefs.groups.find(group => group.id === prefs.activeGroup)
+      const groups = prefs.groups.map(group => (scope === 'all' || group.id === source?.id)
+        ? { ...group, ids: group.ids.filter(member => member !== id) }
+        : group)
+      const stillUsed = groups.some(group => group.ids.includes(id))
+      const rows = stillUsed ? prefs.rows : prefs.rows.filter(row => row.id !== id)
       if (!save({
-        ...prefs, rows, groups, pinned: prefs.pinned === id ? null : prefs.pinned,
-        ticker: prefs.ticker.filter(tick => tick !== id),
+        ...prefs, rows, groups,
+        pinned: stillUsed ? prefs.pinned : (prefs.pinned === id ? null : prefs.pinned),
+        ticker: stillUsed ? prefs.ticker : prefs.ticker.filter(tick => tick !== id),
       })) return false
-      const cached = activeCache(rows, {})
-      const live = { ...state.live }
-      delete live[id]
-      writeCache(cached)
-      patch({ cached, live })
+      if (!stillUsed) {
+        const cached = activeCache(rows, {})
+        const live = { ...state.live }
+        delete live[id]
+        writeCache(cached)
+        patch({ cached, live })
+      }
       return true
     },
     createGroup(name, stockId = null) {
@@ -206,9 +213,11 @@ export function createStore(storage) {
         suffix += 1
       }
       const id = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
-      const groups = [...prefs.groups, { id, name: label, ids: [] }].map(group => {
-        if (group.id === id) return stockId ? { ...group, ids: [stockId] } : group
-        return stockId ? { ...group, ids: group.ids.filter(member => member !== stockId) } : group
+      const source = prefs.activeGroup
+      const groups = [...prefs.groups, { id, name: label, ids: stockId ? [stockId] : [] }].map(group => {
+        if (group.id === id) return group
+        if (stockId && group.id === source) return { ...group, ids: group.ids.filter(member => member !== stockId) }
+        return group
       })
       if (!save({ ...prefs, groups, activeGroup: id })) return null
       return { id, name: label }
@@ -257,11 +266,17 @@ export function createStore(storage) {
     },
     moveToGroup(stockId, groupId) {
       const { prefs } = state
+      const source = prefs.groups.find(group => group.id === prefs.activeGroup)
       const target = prefs.groups.find(group => group.id === groupId)
-      if (!target || target.ids.includes(stockId) || !prefs.rows.some(row => row.id === stockId)) return false
-      const groups = prefs.groups.map(group => group.id === groupId
-        ? { ...group, ids: [...group.ids, stockId] }
-        : { ...group, ids: group.ids.filter(member => member !== stockId) })
+      if (!source || !target || source.id === target.id) return false
+      if (!source.ids.includes(stockId)) return false
+      const groups = prefs.groups.map(group => {
+        if (group.id === target.id) {
+          return group.ids.includes(stockId) ? group : { ...group, ids: [...group.ids, stockId] }
+        }
+        if (group.id === source.id) return { ...group, ids: group.ids.filter(member => member !== stockId) }
+        return group
+      })
       return save({ ...prefs, groups })
     },
     pin(id) {
