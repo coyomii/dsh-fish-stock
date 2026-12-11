@@ -21,7 +21,7 @@ const icons = {
   close: 'm5 5 10 10M15 5 5 15',
   check: 'm4 10 4 4 8-8',
   up: 'M10 16V4M10 4l4 4M10 4 6 8',
-  down: 'M10 4v12M10 16l4-4M10 16l-4 4',
+  down: 'M10 4v12M10 16l4-4M10 16l-4-4',
 }
 
 export function icon(name) {
@@ -305,16 +305,16 @@ function Detail({
 
 function TickerSettings({ prefs, cached, store }) {
   const rows = new Map(prefs.rows.map(row => [row.id, row]))
-  return h('div', { className: 'sw-ticker-settings' },
-    h('h3', null, t('ticker.section')),
-    prefs.ticker.length ? h('ol', null, prefs.ticker.map((id, index) => {
+  return h('section', { className: 'sw-section' },
+    h('h4', null, t('ticker.section')),
+    prefs.ticker.length ? h('div', { className: 'sw-ticker-list' }, prefs.ticker.map((id, index) => {
       const name = cached[id]?.name || rows.get(id)?.name || id
-      return h('li', { key: id },
-        h('span', null, name),
+      return h('div', { className: 'sw-ticker-row', key: id },
+        h('span', { className: 'sw-ticker-name', title: name }, name),
         h(IconButton, { name: 'up', label: t('action.moveUpNamed', { name }), disabled: index === 0, onClick: () => store.moveTicker(id, -1) }),
         h(IconButton, { name: 'down', label: t('action.moveDownNamed', { name }), disabled: index === prefs.ticker.length - 1, onClick: () => store.moveTicker(id, 1) }),
         h(IconButton, { name: 'close', label: t('menu.unpin') + ' ' + name, onClick: () => store.toggleTicker(id) }))
-    })) : h('p', null, t('ticker.empty')))
+    })) : h('p', { className: 'sw-section-empty' }, t('ticker.empty')))
 }
 
 function SettingsView({ prefs, cached, stats, store, onDone }) {
@@ -358,43 +358,56 @@ function SettingsView({ prefs, cached, stats, store, onDone }) {
   }
 
   return h('div', { className: 'sw-settings-view' },
-    h('div', { className: 'sw-view-head' },
+    h('div', { className: 'sw-settings-head' },
       h('h3', null, t('settings.title')),
-      h('button', { type: 'button', className: 'sw-text', onClick: onDone }, t('settings.done'))),
-    h('label', null, t('settings.interval'), h('select', { value: prefs.settings.interval, onChange: e => store.configure({ interval: Number(e.target.value) }) },
-      INTERVALS.map(value => h('option', { key: value, value }, t('settings.interval.option', { seconds: value }))))),
-    h('label', null, t('settings.upColor'), h('select', { value: prefs.settings.upColor, onChange: e => store.configure({ upColor: e.target.value }) },
-      h('option', { value: 'red' }, t('settings.upColor.red')), h('option', { value: 'green' }, t('settings.upColor.green')))),
-    h('div', { className: 'sw-shortcut-row' },
-      h('span', null, t('settings.shortcut')),
-      h('button', {
-        type: 'button', className: 'sw-shortcut', 'data-recording': recording || undefined,
-        title: t('settings.shortcut.hint'), 'aria-label': t('settings.shortcut'),
-        onClick: () => setRecording(!recording),
-      }, recording ? t('settings.shortcut.press') : (prefs.settings.shortcut || t('settings.shortcut.none'))),
-      h('button', {
-        type: 'button', className: 'sw-text', disabled: !prefs.settings.shortcut || recording,
-        onClick: () => store.configure({ shortcut: null }),
-      }, t('settings.shortcut.clear'))),
+      h('button', { type: 'button', className: 'sw-text sw-settings-done', onClick: onDone }, t('settings.done'))),
+    h('section', { className: 'sw-section' },
+      h('h4', null, t('settings.quote')),
+      h('div', { className: 'sw-setting' },
+        h('span', { className: 'sw-setting-label' }, t('settings.interval')),
+        h('select', {
+          className: 'sw-select', value: prefs.settings.interval,
+          onChange: e => store.configure({ interval: Number(e.target.value) }),
+        }, INTERVALS.map(value => h('option', { key: value, value }, t('settings.interval.option', { seconds: value }))))),
+      h('div', { className: 'sw-setting' },
+        h('span', { className: 'sw-setting-label' }, t('settings.upColor')),
+        h('select', {
+          className: 'sw-select', value: prefs.settings.upColor,
+          onChange: e => store.configure({ upColor: e.target.value }),
+        }, h('option', { value: 'red' }, t('settings.upColor.red')), h('option', { value: 'green' }, t('settings.upColor.green')))),
+      h('div', { className: 'sw-setting' },
+        h('div', { className: 'sw-setting-copy' },
+          h('span', { className: 'sw-setting-label' }, t('settings.shortcut')),
+          h('small', null, t('settings.shortcut.hint'))),
+        h('button', {
+          type: 'button', className: 'sw-shortcut', 'data-recording': recording || undefined,
+          'aria-label': t('settings.shortcut'), onClick: () => setRecording(!recording),
+        }, recording ? t('settings.shortcut.press') : (prefs.settings.shortcut || t('settings.shortcut.none'))),
+        h('button', {
+          type: 'button', className: 'sw-text sw-setting-clear',
+          disabled: !prefs.settings.shortcut || recording,
+          onClick: () => store.configure({ shortcut: null }),
+        }, t('settings.shortcut.clear')))),
     h(TickerSettings, { prefs, cached, store }),
-    h('div', { className: 'sw-ticker-settings' },
-      h('h3', null, t('settings.data')),
-      h('div', { className: 'sw-row-tools' },
+    h('section', { className: 'sw-section' },
+      h('h4', null, t('settings.data')),
+      h('div', { className: 'sw-setting' },
+        h('span', { className: 'sw-setting-label' }, t('settings.exportLabel')),
         h('button', { type: 'button', className: 'sw-text', onClick: copyAll }, copied ? t('settings.copied') : t('settings.export'))),
       h('textarea', {
         className: 'sw-import', rows: 3, value: draft, placeholder: t('settings.importPlaceholder'),
         'aria-label': t('settings.import'), onChange: e => setDraft(e.target.value),
       }),
-      h('div', { className: 'sw-row-tools' },
+      h('div', { className: 'sw-setting sw-setting-actions' },
         h('button', { type: 'button', className: 'sw-text', disabled: !draft.trim(), onClick: runImport }, t('settings.importRun'))),
-      transfer && h('p', { className: 'sw-message', role: 'status' },
+      transfer && h('p', { className: 'sw-section-note', role: 'status' },
         transfer.invalid ? t('settings.importInvalid')
           : transfer.fallback ? t('settings.exportFallback')
             : transfer.added === 0 && !transfer.skipped ? t('settings.importEmpty')
               : t('settings.importResult', { added: transfer.added ?? 0, skipped: transfer.skipped ?? 0 }))),
-    h('div', { className: 'sw-ticker-settings' },
-      h('h3', null, t('settings.stats')),
-      h('p', null, t('settings.statsValue', { opened: stats.opened, refreshes: stats.refreshes, failures: stats.failures }))),
+    h('section', { className: 'sw-section' },
+      h('h4', null, t('settings.stats')),
+      h('p', { className: 'sw-section-note' }, t('settings.statsValue', { opened: stats.opened, refreshes: stats.refreshes, failures: stats.failures }))),
     h('p', { className: 'sw-settings-note' }, t('settings.source')),
     h('p', { className: 'sw-settings-note' }, t('settings.disclaimer')))
 }

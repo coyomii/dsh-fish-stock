@@ -37,6 +37,8 @@ const zh = {
   'action.tickerMoveDown': '对话栏后移',
 
   'settings.interval': '盘中刷新',
+  'settings.quote': '行情',
+  'settings.exportLabel': '自选 JSON',
   'settings.interval.option': '{seconds} 秒',
   'settings.upColor': '上涨颜色',
   'settings.upColor.red': '红涨绿跌',
@@ -202,6 +204,8 @@ const en = {
   'action.tickerMoveDown': 'Move down in the pin bar',
 
   'settings.interval': 'Session refresh',
+  'settings.quote': 'Quotes',
+  'settings.exportLabel': 'Watchlist JSON',
   'settings.interval.option': '{seconds}s',
   'settings.upColor': 'Up color',
   'settings.upColor.red': 'Red up, green down',
