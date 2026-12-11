@@ -47,7 +47,7 @@
 .sw-spacer { flex: 1 1 auto; min-width: 0; }
 .sw-group-btn {
   display: inline-flex; align-items: center; gap: 4px; flex: none;
-  max-width: 118px; height: 28px; padding: 0 8px;
+  max-width: 132px; height: 28px; padding: 0 8px;
   border: 1px solid var(--sw-line); border-radius: 7px;
   background: var(--sw-paper); color: var(--sw-fg);
   font-size: 12px; white-space: nowrap;
@@ -55,6 +55,8 @@
 .sw-group-btn:hover { border-color: var(--sw-accent); }
 .sw-group-btn-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sw-group-btn small { flex: none; font-size: 10px; color: var(--sw-muted); font-variant-numeric: tabular-nums; }
+.sw-group-btn-chevron { flex: none; display: inline-flex; color: var(--sw-muted); }
+.sw-group-btn-chevron svg { width: 12px; height: 12px; }
 .sw-search-field {
   flex: 1; min-width: 0; height: 28px; border: 0; background: transparent;
   font-size: 12px; color: var(--sw-fg);

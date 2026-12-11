@@ -656,7 +656,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 'aria-haspopup': 'menu', 'aria-expanded': Boolean(groupMenu),
                 title: t('group.count', { name: groupName(activeGroup), count: activeGroup.ids.length }),
                 onClick: openGroupMenu,
-              }, h('span', { className: 'sw-group-btn-name' }, groupName(activeGroup)), h('small', null, activeGroup.ids.length)),
+              }, h('span', { className: 'sw-group-btn-name' }, groupName(activeGroup)), h('small', null, activeGroup.ids.length), h('span', { className: 'sw-group-btn-chevron' }, icon('down'))),
               h('div', { className: 'sw-spacer' }),
               h(IconButton, { name: 'sort', label: t('sort.label'), active: sort !== 'manual', 'aria-expanded': Boolean(sortMenu), onClick: event => openSortMenu(event.currentTarget) }),
               h(IconButton, { name: 'refresh', label: t('action.refresh'), disabled: loading || !rows.length, onClick: () => void refresh() }),
