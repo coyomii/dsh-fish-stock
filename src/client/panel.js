@@ -429,6 +429,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const [lookup, setLookup] = React.useState({ key: '', matches: [], issue: null })
     const [finding, setFinding] = React.useState(false)
     const [sort, setSort] = React.useState('manual')
+    const [sortMenu, setSortMenu] = React.useState(null)
     const [stripEdges, setStripEdges] = React.useState({ left: false, right: false })
     const queryRef = React.useRef(null)
     const stripRef = React.useRef(null)
@@ -492,7 +493,8 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const rowsById = new Map(prefs.rows.map(row => [row.id, row]))
     const baseRows = activeGroup.ids.map(id => rowsById.get(id)).filter(Boolean)
     const position = new Map(activeGroup.ids.map((id, index) => [id, index]))
-    const rows = sortRows(baseRows, { sort, cached, pinned: prefs.pinned })
+    const rowIndex = new Map(prefs.rows.map((row, position) => [row.id, position]))
+    const rows = sortRows(baseRows, { sort, cached, pinned: prefs.pinned, order: rowIndex })
     const groupName = group => group?.name || t('group.default')
     const breadth = summarizeQuotes(rows, cached)
     const selectedRow = rows.find(row => row.id === selected) ?? null
@@ -587,6 +589,11 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       wrap.scrollTop = scrollByGroup.current.get(activeGroup.id) ?? 0
     }, [activeGroup.id])
 
+    const openSortMenu = React.useCallback(element => {
+      const box = element?.getBoundingClientRect?.()
+      setSortMenu(box ? { x: Math.max(6, box.right - 186), y: box.bottom + 4 } : { x: 120, y: 70 })
+    }, [])
+
     const updateStripEdges = React.useCallback(() => {
       const node = stripRef.current
       if (!node) return
@@ -660,6 +667,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             : h('div', { className: 'sw-toolbar' },
               h(IconButton, { name: 'search', label: t('action.search'), onClick: () => { setShowSettings(false); setSearching(true) } }),
               h('div', { className: 'sw-spacer' }),
+              h(IconButton, { name: 'sort', label: t('sort.label'), active: sort !== 'manual', 'aria-expanded': Boolean(sortMenu), onClick: event => openSortMenu(event.currentTarget) }),
               h(IconButton, { name: 'refresh', label: t('action.refresh'), disabled: loading || !rows.length, onClick: () => void refresh() }),
               h(IconButton, { name: 'settings', label: t('action.settings'), active: showSettings, 'aria-expanded': showSettings, onClick: () => { setSearching(false); setShowSettings(!showSettings) } })),
           h('div', { className: 'sw-group-wrap' },
@@ -846,7 +854,18 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               onClose: () => setGroupMenu(null),
             })
           })(),
-          moveMenu && (() => {
+          sortMenu && h(Menu, {
+            x: sortMenu.x, y: sortMenu.y,
+            items: [
+              ['manual', t('sort.manual')],
+              ['added', t('sort.added')],
+              ['addedAsc', t('sort.addedAsc')],
+              ['name', t('sort.byName')],
+              ['rise', t('sort.byRise')],
+              ['fall', t('sort.byFall')],
+            ].map(([value, label]) => ({ key: value, label, disabled: value === sort, onSelect: () => setSort(value) })),
+            onClose: () => setSortMenu(null),
+          }),          moveMenu && (() => {
             const stockId = moveMenu.stockId
             if (!rowsById.has(stockId)) return null
             const current = groups.find(group => group.ids.includes(stockId))

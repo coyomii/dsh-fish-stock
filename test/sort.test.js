@@ -38,3 +38,16 @@ test('change sorting puts gainers first and unquoted rows last', () => {
     ['SZ.300750', 'SZ.000001', 'SH.600519', 'SH.601318'],
   )
 })
+test('added sorting uses addedAt and falls back to list order', () => {
+  const stamped = [
+    { id: 'A', name: '甲', addedAt: 2000 },
+    { id: 'B', name: '乙', addedAt: 1000 },
+    { id: 'D', name: '丁', addedAt: 3000 },
+  ]
+  assert.deepEqual(sortRows(stamped, { sort: 'added' }).map(row => row.id), ['D', 'A', 'B'])
+  assert.deepEqual(sortRows(stamped, { sort: 'addedAsc' }).map(row => row.id), ['B', 'A', 'D'])
+
+  const legacy = [{ id: 'X', name: '甲' }, { id: 'Y', name: '乙' }, { id: 'Z', name: '丙' }]
+  assert.deepEqual(sortRows(legacy, { sort: 'added' }).map(row => row.id), ['Z', 'Y', 'X'])
+  assert.deepEqual(sortRows(legacy, { sort: 'addedAsc' }).map(row => row.id), ['X', 'Y', 'Z'])
+})

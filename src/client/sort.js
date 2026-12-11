@@ -1,15 +1,23 @@
 /**
  * Row ordering shared by the watchlist and its tests. Pinned rows stay on
  * top in every mode; `name`/`nameDesc` use the Chinese collator so 拼音 order
- * matches what a reader expects, while `rise`/`fall` sort by change percent
- * and put rows without a quote last.
+ * matches what a reader expects; `added`/`addedAsc` follow when a stock first
+ * entered the watchlist, falling back to the master-list index for rows saved
+ * before `addedAt` existed; `rise`/`fall` sort by change percent and put rows
+ * without a quote last.
  */
 const nameCollator = new Intl.Collator('zh-Hans-CN', { numeric: true, sensitivity: 'base' })
 
-export function sortRows(rows, { sort = 'manual', cached = {}, pinned = null } = {}) {
+export function sortRows(rows, { sort = 'manual', cached = {}, pinned = null, order = null } = {}) {
+  const index = order ?? new Map(rows.map((row, position) => [row.id, position]))
+  const addedAt = row => Number.isFinite(row.addedAt) ? row.addedAt : (index.get(row.id) ?? 0)
   return [...rows].sort((a, b) => {
     const pinnedFirst = Number(b.id === pinned) - Number(a.id === pinned)
     if (pinnedFirst || sort === 'manual') return pinnedFirst
+    if (sort === 'added' || sort === 'addedAsc') {
+      const compared = addedAt(a) - addedAt(b)
+      return sort === 'added' ? -compared : compared
+    }
     if (sort === 'name' || sort === 'nameDesc') {
       const compared = nameCollator.compare(a.name || a.id, b.name || b.id)
       return sort === 'name' ? compared : -compared
