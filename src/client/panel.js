@@ -854,18 +854,27 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               onClose: () => setGroupMenu(null),
             })
           })(),
-          sortMenu && h(Menu, {
-            x: sortMenu.x, y: sortMenu.y,
-            items: [
-              ['manual', t('sort.manual')],
-              ['added', t('sort.added')],
-              ['addedAsc', t('sort.addedAsc')],
-              ['name', t('sort.byName')],
-              ['rise', t('sort.byRise')],
-              ['fall', t('sort.byFall')],
-            ].map(([value, label]) => ({ key: value, label, disabled: value === sort, onSelect: () => setSort(value) })),
-            onClose: () => setSortMenu(null),
-          }),          moveMenu && (() => {
+          sortMenu && (() => {
+            const arrow = { added: ' ↓', addedAsc: ' ↑', name: ' ↑', nameDesc: ' ↓', rise: ' ↓', fall: ' ↑' }
+            const dimensions = [
+              { key: 'manual', label: t('sort.manual'), modes: ['manual'], next: 'manual' },
+              { key: 'added', label: t('sort.addedShort'), modes: ['added', 'addedAsc'], next: sort === 'added' ? 'addedAsc' : 'added' },
+              { key: 'name', label: t('sort.nameShort'), modes: ['name', 'nameDesc'], next: sort === 'name' ? 'nameDesc' : 'name' },
+              { key: 'change', label: t('sort.changeShort'), modes: ['rise', 'fall'], next: sort === 'rise' ? 'fall' : 'rise' },
+            ]
+            return h(Menu, {
+              x: sortMenu.x, y: sortMenu.y,
+              items: dimensions.map(dimension => {
+                const active = dimension.modes.includes(sort)
+                return {
+                  key: dimension.key,
+                  label: (active ? '✓ ' : '') + dimension.label + (active && arrow[sort] ? arrow[sort] : ''),
+                  onSelect: () => setSort(dimension.next),
+                }
+              }),
+              onClose: () => setSortMenu(null),
+            })
+          })(),          moveMenu && (() => {
             const stockId = moveMenu.stockId
             if (!rowsById.has(stockId)) return null
             const current = groups.find(group => group.ids.includes(stockId))
