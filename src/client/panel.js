@@ -1,7 +1,8 @@
 import React from 'react'
 import { createPortal } from 'react-dom'
-import { compactCount, direction, displayPct, displayTime, displayValue, INTERVALS, SEEDS, symbol } from '../shared/model.js'
+import { compactCount, direction, displayPct, displayTime, displayValue, INTERVALS, MAX_GROUP_NAME, SEEDS, symbol } from '../shared/model.js'
 import { displayClockSeconds, fullClock } from '../shared/time.js'
+import { DEFAULT_GROUP } from './state.js'
 import { strings, t } from './strings.js'
 import { quoteStatus, quoteTimeLabel, sameSession, shouldFlash, statusKind, statusText, summarizeQuotes } from './view.js'
 import stylesheet from './panel.css'
@@ -114,17 +115,20 @@ function Menu({ x, y, items, onClose }) {
  * Actions shared by a row's context menu and the sheet's more menu: pin the row,
  * reorder the list, reorder the pinned ticker (only when pinned) and remove.
  */
-function rowActions({ row, pinned, position, length, tickerIndex, tickerLength, onTicker, store, onRemove }) {
+function rowActions({ row, pinned, position, length, tickerIndex, tickerLength, onTicker, groupCount, store, onRemove, onMoveTo }) {
   const actions = [
     {
       key: 'ticker',
       label: onTicker ? t('action.tickerOn') : t('action.tickerOff'),
       onSelect: () => store.toggleTicker(row.id),
     },
+  ]
+  if (groupCount > 1) actions.push({ key: 'group', label: t('group.moveTo'), onSelect: onMoveTo })
+  actions.push(
     { key: 'pin', label: pinned ? t('action.unpin') : t('action.pin'), onSelect: () => store.pin(row.id) },
     { key: 'up', label: t('action.moveUp'), disabled: position <= 0, onSelect: () => store.move(row.id, -1) },
     { key: 'down', label: t('action.moveDown'), disabled: position >= length - 1, onSelect: () => store.move(row.id, 1) },
-  ]
+  )
   if (tickerIndex >= 0) {
     actions.push(
       { key: 'ticker-up', label: t('action.tickerMoveUp'), disabled: tickerIndex <= 0, onSelect: () => store.moveTicker(row.id, -1) },
@@ -198,8 +202,8 @@ function BreadthSummary({ breadth }) {
 
 /** Bottom sheet: the selected stock's facts, pinned in place under the list. */
 function Detail({
-  row, quote, pinned, position, length, tickerIndex, tickerLength,
-  onTicker, confirm, store, onClose, onRequestRemove, onCancelRemove, localeVersion,
+  row, quote, pinned, position, length, tickerIndex, tickerLength, groupCount,
+  onTicker, confirm, store, onClose, onRequestRemove, onCancelRemove, onMoveTo, localeVersion,
 }) {
   const [menuAt, setMenuAt] = React.useState(null)
   const more = React.useRef(null)
@@ -221,6 +225,10 @@ function Detail({
     setMenuAt(null)
     sheet.current?.scrollTo?.({ top: 0 })
   }, [row.id])
+  const requestMove = React.useCallback(() => {
+    const box = more.current?.getBoundingClientRect()
+    onMoveTo(box ? Math.max(6, box.right - 168) : window.innerWidth - 180, box ? box.bottom + 4 : 160)
+  }, [onMoveTo])
   const facts = [
     [t('row.prevClose'), priceText(quote?.previousClose)],
     [t('row.open'), priceText(quote?.open)],
@@ -277,8 +285,8 @@ function Detail({
     menuAt && h(Menu, {
       x: menuAt.x, y: menuAt.y,
       items: rowActions({
-        row, pinned, position, length, tickerIndex, tickerLength, onTicker, store,
-        onRemove: onRequestRemove,
+        row, pinned, position, length, tickerIndex, tickerLength, onTicker, groupCount, store,
+        onRemove: onRequestRemove, onMoveTo: requestMove,
       }),
       onClose: closeMenu,
     }))
@@ -363,6 +371,10 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const [selected, setSelected] = React.useState(null)
     const [rowMenu, setRowMenu] = React.useState(null)
     const [pendingRemove, setPendingRemove] = React.useState(null)
+    const [groupDraft, setGroupDraft] = React.useState(null)
+    const [groupMenu, setGroupMenu] = React.useState(null)
+    const [groupDelete, setGroupDelete] = React.useState(null)
+    const [moveMenu, setMoveMenu] = React.useState(null)
     const [query, setQuery] = React.useState('')
     const [lookup, setLookup] = React.useState({ key: '', matches: [], issue: null })
     const [finding, setFinding] = React.useState(false)
@@ -371,6 +383,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const listRef = React.useRef(null)
     const searchRef = React.useRef(null)
     const panelRef = React.useRef(null)
+    const scrollByGroup = React.useRef(new Map())
     const { prefs, cached, live, issues, loading, lastChecked, error, stats, recents } = state
 
     React.useEffect(() => {
@@ -421,8 +434,12 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     if (normalized) candidates.set(normalized.id, normalized)
     if (!waiting) for (const row of resultForQuery.matches) candidates.set(row.id, row)
     const watched = new Set(prefs.rows.map(row => row.id))
-    const position = new Map(prefs.rows.map((row, i) => [row.id, i]))
-    const rows = [...prefs.rows].sort((a, b) => {
+    const groups = prefs.groups
+    const activeGroup = groups.find(group => group.id === prefs.activeGroup) ?? groups[0]
+    const rowsById = new Map(prefs.rows.map(row => [row.id, row]))
+    const baseRows = activeGroup.ids.map(id => rowsById.get(id)).filter(Boolean)
+    const position = new Map(activeGroup.ids.map((id, index) => [id, index]))
+    const rows = [...baseRows].sort((a, b) => {
       const pinned = Number(b.id === prefs.pinned) - Number(a.id === prefs.pinned)
       if (pinned || sort === 'manual') return pinned
       const aPct = cached[a.id]?.changePct
@@ -430,6 +447,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       if (aPct == null || bPct == null) return Number(aPct == null) - Number(bPct == null)
       return sort === 'rise' ? bPct - aPct : aPct - bPct
     })
+    const groupName = group => group?.name || t('group.default')
     const breadth = summarizeQuotes(rows, cached)
     const selectedRow = rows.find(row => row.id === selected) ?? null
 
@@ -469,6 +487,59 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       setPendingRemove(null)
       closeSearch()
     }
+
+    function switchGroup(id) {
+      if (id === activeGroup.id) return
+      store.setActiveGroup(id)
+      setSelected(null)
+      setPendingRemove(null)
+      setRowMenu(null)
+      setMoveMenu(null)
+      setGroupMenu(null)
+      setGroupDelete(null)
+    }
+
+    function startCreate(moveStockId = null) {
+      setGroupDraft({ id: null, value: '', moveStockId })
+    }
+
+    function startRename(group) {
+      setGroupDraft({ id: group.id, value: group.name, moveStockId: null })
+    }
+
+    function commitGroupDraft() {
+      const draft = groupDraft
+      if (!draft) return
+      const name = draft.value.trim()
+      setGroupDraft(null)
+      if (!name) return
+      if (draft.id) store.renameGroup(draft.id, name)
+      else store.createGroup(name, draft.moveStockId ?? null)
+    }
+
+    function openMoveMenu(stockId, x, y) {
+      setMoveMenu({ stockId, x, y })
+    }
+
+    function groupInput() {
+      return h('input', {
+        className: 'sw-group-input', autoFocus: true, maxLength: MAX_GROUP_NAME,
+        value: groupDraft.value, placeholder: t('group.namePlaceholder'),
+        'aria-label': t('group.namePlaceholder'),
+        onChange: event => setGroupDraft({ ...groupDraft, value: event.target.value }),
+        onKeyDown: event => {
+          if (event.key === 'Enter') { event.preventDefault(); commitGroupDraft() }
+          else if (event.key === 'Escape') { event.stopPropagation(); setGroupDraft(null) }
+        },
+        onBlur: () => setGroupDraft(null),
+      })
+    }
+
+    React.useEffect(() => {
+      const wrap = listRef.current
+      if (!wrap) return
+      wrap.scrollTop = scrollByGroup.current.get(activeGroup.id) ?? 0
+    }, [activeGroup.id])
 
     const openRowMenu = React.useCallback((row, event) => {
       setRowMenu({ rowId: row.id, x: event.clientX, y: event.clientY, trigger: event.currentTarget })
@@ -510,6 +581,42 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       showSettings
         ? h('div', { className: 'sw-settings-scroll' }, h(SettingsView, { prefs, cached, stats, store, onDone: () => setShowSettings(false) }))
         : h(React.Fragment, null,
+          h('div', { className: 'sw-groups', 'aria-label': t('group.new') },
+            groups.map(group => groupDraft?.id === group.id
+              ? h('span', { key: group.id, className: 'sw-group-edit' }, groupInput())
+              : h('button', {
+                key: group.id, type: 'button', className: 'sw-group',
+                'data-active': group.id === activeGroup.id || undefined,
+                title: t('group.count', { name: groupName(group), count: group.ids.length }),
+                onClick: () => switchGroup(group.id),
+                onContextMenu: event => { event.preventDefault(); setGroupMenu({ id: group.id, x: event.clientX, y: event.clientY }) },
+              }, h('span', { className: 'sw-group-name' }, groupName(group)), h('small', null, group.ids.length))),
+            groupDraft && !groupDraft.id
+              ? h('span', { className: 'sw-group-edit' }, groupInput())
+              : h('button', {
+                type: 'button', className: 'sw-group sw-group-add',
+                title: t('group.new'), 'aria-label': t('group.new'), onClick: () => startCreate(),
+              }, '+')),
+          h('div', { className: 'sw-groups-select' },
+            h('select', {
+              value: activeGroup.id, 'aria-label': t('group.new'),
+              onChange: event => switchGroup(event.target.value),
+            }, groups.map(group => h('option', { key: group.id, value: group.id }, groupName(group) + ' (' + group.ids.length + ')'))),
+            h('button', {
+              type: 'button', className: 'sw-group-add',
+              title: t('group.new'), 'aria-label': t('group.new'), onClick: () => startCreate(),
+            }, '+')),
+          groupDelete && (() => {
+            const target = groups.find(group => group.id === groupDelete)
+            if (!target) return null
+            return h('div', { className: 'sw-group-confirm', role: 'alert' },
+              h('span', null, t('group.deleteConfirm', { name: groupName(target), count: target.ids.length, target: groupName(groups[0]) })),
+              h('button', { type: 'button', className: 'sw-text', autoFocus: true, onClick: () => setGroupDelete(null) }, t('action.cancel')),
+              h('button', {
+                type: 'button', className: 'sw-text sw-danger',
+                onClick: () => { store.removeGroup(groupDelete); setGroupDelete(null) },
+              }, t('group.deleteNamed', { name: groupName(target) })))
+          })(),
           searching && h('div', {
             className: 'sw-search-pop', role: 'dialog', 'aria-label': t('search.label'), ref: searchRef,
           },
@@ -519,6 +626,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               onChange: e => setQuery(e.target.value),
               onKeyDown: e => { if (e.key === 'Escape') { e.stopPropagation(); closeSearch() } } }),
             h(IconButton, { name: 'close', label: t('action.closeSearch'), onClick: closeSearch })),
+          h('p', { className: 'sw-search-hint' }, t('group.addTo', { name: groupName(activeGroup) })),
           waiting && h('p', { className: 'sw-message', role: 'status' }, t('search.waiting')),
           !waiting && resultForQuery.issue && trimmedQuery && h('p', { className: 'sw-message' }, t('search.failed', { reason: reasonText(resultForQuery.issue) })),
           !waiting && !resultForQuery.issue && !candidates.size && trimmedQuery && h('p', { className: 'sw-message' }, t('search.empty')),
@@ -548,7 +656,10 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             h('span', null, t('columns.name')), h('span', null, t('columns.price')), h('span', null, t('columns.change'))),
           h('div', {
             className: 'sw-list-wrap', ref: listRef,
-            onScroll: () => { if (rowMenu) setRowMenu(null) },
+            onScroll: () => {
+              if (rowMenu) setRowMenu(null)
+              if (listRef.current) scrollByGroup.current.set(activeGroup.id, listRef.current.scrollTop)
+            },
           },
             rows.length > 0
               ? h('ul', { className: 'sw-list', 'aria-label': t('list.label') }, rows.map(row => h(QuoteRow, {
@@ -565,12 +676,12 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               : h('div', { className: 'sw-empty' },
                 h('span', { className: 'sw-empty-icon' }, icon('chart')),
                 h('h3', null, t('empty.title')),
-                h('p', null, t('empty.body')),
+                h('p', null, activeGroup.id === DEFAULT_GROUP ? t('empty.body') : t('group.empty')),
                 h('div', { className: 'sw-seeds' }, SEEDS.map(row => h('button', {
                   key: row.id, className: 'sw-pick', type: 'button', onClick: () => add(row),
                 }, h('span', null, row.name), icon('plus')))))),
           h('div', { className: 'sw-foot', role: 'status', 'data-tone': footerTone },
-            h('span', null, t('foot.count', { count: rows.length })),
+            h('span', null, t('group.count', { name: groupName(activeGroup), count: rows.length })),
             h('span', { title: failure?.detail || error || undefined },
               loading ? t('foot.loading')
                 : issue ? sourceName(issue.provider) + ' · ' + reasonText(issue.code)
@@ -578,14 +689,16 @@ export function createPanel({ store, api, refresh, watchPanel }) {
           selectedRow && h(Detail, {
             row: selectedRow, quote: cached[selectedRow.id],
             pinned: selectedRow.id === prefs.pinned,
-            position: position.get(selectedRow.id), length: rows.length,
+            position: position.get(selectedRow.id), length: activeGroup.ids.length,
             tickerIndex: prefs.ticker.indexOf(selectedRow.id), tickerLength: prefs.ticker.length,
+            groupCount: groups.length,
             onTicker: prefs.ticker.includes(selectedRow.id),
             confirm: pendingRemove === selectedRow.id,
             store, localeVersion,
             onClose: () => { setSelected(null); setPendingRemove(null) },
             onRequestRemove: () => setPendingRemove(selectedRow.id),
             onCancelRemove: () => setPendingRemove(null),
+            onMoveTo: (x, y) => openMoveMenu(selectedRow.id, x, y),
           }),
           rowMenu && (() => {
             const row = rows.find(item => item.id === rowMenu.rowId)
@@ -594,14 +707,46 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               x: rowMenu.x, y: rowMenu.y,
               items: rowActions({
                 row, pinned: row.id === prefs.pinned,
-                position: position.get(row.id), length: rows.length,
+                position: position.get(row.id), length: activeGroup.ids.length,
                 tickerIndex: prefs.ticker.indexOf(row.id), tickerLength: prefs.ticker.length,
                 onTicker: prefs.ticker.includes(row.id),
+                groupCount: groups.length,
                 store,
                 onRemove: () => { setSelected(row.id); setPendingRemove(row.id) },
+                onMoveTo: () => openMoveMenu(row.id, rowMenu.x, rowMenu.y),
               }),
               onClose: closeRowMenu,
             })
+          })(),
+          groupMenu && (() => {
+            const group = groups.find(item => item.id === groupMenu.id)
+            if (!group) return null
+            const index = groups.findIndex(item => item.id === group.id)
+            return h(Menu, {
+              x: groupMenu.x, y: groupMenu.y,
+              items: [
+                { key: 'rename', label: t('group.rename'), onSelect: () => startRename(group) },
+                { key: 'left', label: t('group.moveLeft'), disabled: group.id === DEFAULT_GROUP || index <= 1, onSelect: () => store.moveGroup(group.id, -1) },
+                { key: 'right', label: t('group.moveRight'), disabled: group.id === DEFAULT_GROUP || index >= groups.length - 1, onSelect: () => store.moveGroup(group.id, 1) },
+                { key: 'sep', separator: true },
+                { key: 'delete', label: t('group.delete'), danger: true, disabled: group.id === DEFAULT_GROUP, onSelect: () => setGroupDelete(group.id) },
+              ],
+              onClose: () => setGroupMenu(null),
+            })
+          })(),
+          moveMenu && (() => {
+            const stockId = moveMenu.stockId
+            if (!rowsById.has(stockId)) return null
+            const current = groups.find(group => group.ids.includes(stockId))
+            const items = groups.map(group => ({
+              key: group.id,
+              label: groupName(group) + (group.id === current?.id ? ' ✓' : ''),
+              disabled: group.id === current?.id,
+              onSelect: () => store.moveToGroup(stockId, group.id),
+            }))
+            items.push({ key: 'sep', separator: true })
+            items.push({ key: 'new', label: t('group.moveToNew'), onSelect: () => startCreate(stockId) })
+            return h(Menu, { x: moveMenu.x, y: moveMenu.y, items, onClose: () => setMoveMenu(null) })
           })()))
   }
 }

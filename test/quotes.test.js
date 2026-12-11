@@ -197,7 +197,7 @@ test('keeps watchlist order, pin and quotes after reload and surfaces failed wri
   store.accept({ rows: [{ id: item.id, state: 'ready', quote: { last: 3, quoteAt: time, fetchedAt: time } }], issues: [] })
   store.accept({ rows: [{ id: item.id, state: 'provider-error', quote: null }], issues: [] })
   let reloaded = createStore(disk)
-  assert.equal(reloaded.get().prefs.rows[0].id, hk.id)
+  assert.equal(reloaded.get().prefs.groups[0].ids[0], hk.id)
   assert.equal(reloaded.get().prefs.pinned, hk.id)
   assert.equal(reloaded.get().prefs.settings.interval, 15)
   assert.equal(reloaded.get().cached[item.id].last, 3)

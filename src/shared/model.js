@@ -1,6 +1,8 @@
 export const INTERVALS = [5, 10, 15, 30]
 export const DEFAULT_SETTINGS = { interval: 10, upColor: 'red' }
 export const MAX_SYMBOLS = 100
+export const MAX_GROUPS = 20
+export const MAX_GROUP_NAME = 8
 
 /**
  * Host-side defaults. A profile row may override them in `cordis.patch.yml`;
@@ -39,6 +41,11 @@ export function symbol(id) {
 
 export function cleanName(name) {
   return typeof name === 'string' ? name.trim().slice(0, 48) : ''
+}
+
+/** Group names are short labels; collapse whitespace and cap the length. */
+export function cleanGroupName(name) {
+  return typeof name === 'string' ? name.trim().replace(/\s+/g, ' ').slice(0, MAX_GROUP_NAME) : ''
 }
 
 export function settings(value) {
