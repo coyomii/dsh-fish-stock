@@ -111,17 +111,12 @@ export function apply(ctx) {
     return () => { tickers -= 1; schedule() }
   }
 
-  /** The panel is visible exactly when its section is laid out in the DOM. */
-  function panelVisible() {
-    const node = document.querySelector('[data-stock-watch]')
-    return !!node && node.getClientRects().length > 0
-  }
-
   /** One entry point for the footer button and the keyboard shortcut. */
   function togglePanel() {
+    const right = ctx.sidebarRight
     try {
-      if (panelVisible()) ctx.layout.closeRightbar()
-      else ctx.sidebarRight.openTab(KIND)
+      if (typeof right.isExpanded === 'function' && right.isExpanded()) right.toggleExpanded()
+      else right.openTab(KIND)
       return true
     } catch (error) {
       console.info('[stock-watch] right sidebar unavailable', error?.message)
@@ -164,7 +159,7 @@ export function apply(ctx) {
     const shortcut = React.useSyncExternalStore(store.subscribe, () => store.get().prefs.settings.shortcut)
     const label = shortcut ? t('tab.title') + ' (' + shortcut + ')' : t('tab.title')
     return h(React.Fragment, null,
-      h('style', null, '.sw-footer-entry{display:inline-grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,inherit);cursor:pointer}.sw-footer-entry:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(106,117,128,.14));color:var(--dsw-alias-label-primary,inherit)}.sw-footer-entry:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#2457c6);outline-offset:1px}.sw-footer-tip{position:absolute;bottom:68px;left:14px;padding:6px 8px;border-radius:7px;background:var(--dsw-alias-bg-layer-1,#f4f6f8);font-size:11px;z-index:5}'),
+      h('style', null, '.sw-footer-entry{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary,inherit);cursor:pointer;vertical-align:middle}.sw-footer-entry svg{display:block}.sw-footer-entry:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(106,117,128,.14));color:var(--dsw-alias-label-primary,inherit)}.sw-footer-entry:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#2457c6);outline-offset:1px}.sw-footer-tip{position:absolute;bottom:68px;left:14px;padding:6px 8px;border-radius:7px;background:var(--dsw-alias-bg-layer-1,#f4f6f8);font-size:11px;z-index:5}'),
       h('button', {
         type: 'button', className: 'sw-footer-entry', title: label, 'aria-label': label, 'data-stock-watch-entry': '',
         'aria-pressed': panels > 0,
