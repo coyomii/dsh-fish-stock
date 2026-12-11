@@ -666,30 +666,30 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               h(IconButton, { name: 'close', label: t('action.closeSearch'), onClick: closeSearch }))
             : h('div', { className: 'sw-toolbar' },
               h(IconButton, { name: 'search', label: t('action.search'), onClick: () => { setShowSettings(false); setSearching(true) } }),
-              h('div', { className: 'sw-group-wrap' },
-                h('div', { className: 'sw-group-tabs', ref: stripRef, onScroll: updateStripEdges },
-                  groups.map(group => h('button', {
-                    key: group.id, type: 'button', className: 'sw-group-pill',
-                    'data-active': group.id === activeGroup.id || undefined,
-                    title: t('group.count', { name: groupName(group), count: group.ids.length }),
-                    onClick: () => switchGroup(group.id),
-                    onContextMenu: event => { event.preventDefault(); setGroupMenu({ id: group.id, x: event.clientX, y: event.clientY }) },
-                  }, h('span', null, groupName(group)), h('small', null, group.ids.length)))),
-                stripEdges.left && h('button', {
-                  type: 'button', className: 'sw-strip-arrow sw-strip-left',
-                  'aria-label': t('group.scrollBack'), onClick: () => scrollStrip(-1),
-                }, '‹'),
-                stripEdges.right && h('button', {
-                  type: 'button', className: 'sw-strip-arrow sw-strip-right',
-                  'aria-label': t('group.scrollForward'), onClick: () => scrollStrip(1),
-                }, '›')),
-              h('button', {
-                type: 'button', className: 'sw-group-add',
-                title: t('group.new'), 'aria-label': t('group.new'), onClick: () => startCreate(),
-              }, '+'),
               h('div', { className: 'sw-spacer' }),
               h(IconButton, { name: 'refresh', label: t('action.refresh'), disabled: loading || !rows.length, onClick: () => void refresh() }),
               h(IconButton, { name: 'settings', label: t('action.settings'), active: showSettings, 'aria-expanded': showSettings, onClick: () => { setSearching(false); setShowSettings(!showSettings) } })),
+          h('div', { className: 'sw-group-wrap' },
+            h('div', { className: 'sw-group-tabs', ref: stripRef, onScroll: updateStripEdges },
+              groups.map(group => h('button', {
+                key: group.id, type: 'button', className: 'sw-group-pill',
+                'data-active': group.id === activeGroup.id || undefined,
+                title: t('group.count', { name: groupName(group), count: group.ids.length }),
+                onClick: () => switchGroup(group.id),
+                onContextMenu: event => { event.preventDefault(); setGroupMenu({ id: group.id, x: event.clientX, y: event.clientY }) },
+              }, h('span', null, groupName(group)), h('small', null, group.ids.length)))),
+            stripEdges.left && h('button', {
+              type: 'button', className: 'sw-strip-arrow sw-strip-left',
+              'aria-label': t('group.scrollBack'), onClick: () => scrollStrip(-1),
+            }, '‹'),
+            stripEdges.right && h('button', {
+              type: 'button', className: 'sw-strip-arrow sw-strip-right',
+              'aria-label': t('group.scrollForward'), onClick: () => scrollStrip(1),
+            }, '›'),
+            h('button', {
+              type: 'button', className: 'sw-group-add',
+              title: t('group.new'), 'aria-label': t('group.new'), onClick: () => startCreate(),
+            }, '+')),
           h('div', {
             className: 'sw-breadth', role: 'img',
             'aria-label': t('summary.label', breadth), title: t('summary.label', breadth),
