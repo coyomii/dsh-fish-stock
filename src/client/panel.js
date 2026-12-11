@@ -152,7 +152,7 @@ function rowActions({ row, pinned, position, length, tickerIndex, tickerLength, 
   return actions
 }
 
-const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, detailId, menuOpen, onSelect, onContext, onMore, localeVersion }) {
+const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, pinned, detailId, menuOpen, onSelect, onContext, onMore, localeVersion }) {
   const flash = useFlash(quote?.last)
   const now = Date.now()
   const currentSession = quote ? sameSession(quote.quoteAt, now) : false
@@ -164,7 +164,7 @@ const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, de
     : undefined
   return h('li', {
     className: 'sw-row', 'data-symbol': row.id,
-    'data-selected': selected || undefined, 'data-flash': flash || undefined,
+    'data-selected': selected || undefined, 'data-pinned': pinned || undefined, 'data-flash': flash || undefined,
   },
   h('button', {
     type: 'button', className: 'sw-quote', 'aria-current': selected || undefined, 'aria-label': name,
@@ -189,6 +189,7 @@ const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, de
 }, (previous, next) => previous.quote === next.quote
   && previous.status === next.status
   && previous.selected === next.selected
+  && previous.pinned === next.pinned
   && previous.menuOpen === next.menuOpen
   && previous.row === next.row
   && previous.onContext === next.onContext
@@ -782,6 +783,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 key: row.id, row, quote: cached[row.id],
                 status: quoteStatus(row, cached[row.id], live[row.id], lastChecked ?? Date.now(), prefs.settings.interval),
                 selected: row.id === selected,
+                pinned: row.id === prefs.pinned,
                 detailId: 'sw-detail-' + row.id,
                 menuOpen: rowMenu?.rowId === row.id,
                 onSelect: id => { setSelected(id); setPendingRemove(null) },
