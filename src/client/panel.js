@@ -487,7 +487,6 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const groups = prefs.groups
     const activeGroup = groups.find(group => group.id === prefs.activeGroup) ?? groups[0]
     const watched = new Set(activeGroup.ids)
-    const firstAddable = [...candidates.values()].find(row => !watched.has(row.id)) ?? null
     const membershipsOf = id => groups.filter(group => group.ids.includes(id)).length
     const rowsById = new Map(prefs.rows.map(row => [row.id, row]))
     const baseRows = activeGroup.ids.map(id => rowsById.get(id)).filter(Boolean)
@@ -659,11 +658,11 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                   if (event.key === 'Escape') { event.stopPropagation(); closeSearch() }
                   else if (event.key === 'Enter') {
                     event.preventDefault()
-                    if (firstAddable) add(firstAddable)
+                    const first = [...candidates.values()].find(row => !watched.has(row.id))
+                    if (first) add(first)
                   }
                 },
               }),
-              h(IconButton, { name: 'plus', label: t('action.add'), disabled: !firstAddable, onClick: () => firstAddable && add(firstAddable) }),
               h(IconButton, { name: 'close', label: t('action.closeSearch'), onClick: closeSearch }))
             : h('div', { className: 'sw-toolbar' },
               h(IconButton, { name: 'search', label: t('action.search'), onClick: () => { setShowSettings(false); setSearching(true) } }),
@@ -690,7 +689,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             h('button', {
               type: 'button', className: 'sw-group-add',
               title: t('group.new'), 'aria-label': t('group.new'), onClick: () => startCreate(),
-            }, '+')),
+            }, icon('plus'))),
           h('div', {
             className: 'sw-breadth', role: 'img',
             'aria-label': t('summary.label', breadth), title: t('summary.label', breadth),
