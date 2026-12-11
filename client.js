@@ -168,7 +168,7 @@ var En=Object.create;var Fe=Object.defineProperty;var Rn=Object.getOwnPropertyDe
 }
 .sw-row:last-child { border-bottom: 0; }
 .sw-row:hover { background: color-mix(in srgb, currentColor 5%, transparent); }
-.sw-row[data-pinned] { background: var(--dsw-alias-bg-layer-2, var(--sw-paper)); }
+.sw-row[data-pinned] { background: color-mix(in srgb, var(--sw-fg) 10%, transparent); }
 .sw-row[data-pinned] .sw-name { font-weight: 700; }
 .sw-row[data-selected] {
   background: color-mix(in srgb, var(--sw-accent) 8%, transparent);
