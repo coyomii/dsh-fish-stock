@@ -395,7 +395,6 @@
   background: var(--sw-paper); font-size: 12px; font-variant-numeric: tabular-nums;
 }
 .sw-shortcut[data-recording] { border-color: var(--sw-accent); color: var(--sw-accent); }
-.sw-switch { width: 16px; height: 16px; accent-color: var(--sw-accent); cursor: pointer; }
 .sw-import {
   width: 100%; min-height: 60px; resize: vertical;
   border: 1px solid var(--sw-line); border-radius: 8px;

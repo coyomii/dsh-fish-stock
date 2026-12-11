@@ -394,14 +394,6 @@ function SettingsView({ prefs, cached, stats, store, onDone }) {
         value: prefs.settings.shortcut,
         onChange: combo => store.configure({ shortcut: combo }),
       }),
-      h('div', { className: 'sw-setting' },
-        h('div', { className: 'sw-setting-copy' },
-          h('span', { className: 'sw-setting-label' }, t('settings.showTicker')),
-          h('small', null, t('settings.showTicker.hint'))),
-        h('input', {
-          type: 'checkbox', className: 'sw-switch', checked: prefs.settings.showTicker,
-          onChange: event => store.configure({ showTicker: event.target.checked }),
-        })),
       h(ShortcutField, {
         label: t('settings.tickerShortcut'), hint: t('settings.tickerShortcut.hint'),
         value: prefs.settings.tickerShortcut,
