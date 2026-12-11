@@ -378,7 +378,7 @@ export function createTicker({ store, openStock, session, watchTicker }) {
     const state = React.useSyncExternalStore(store.subscribe, store.get)
     const sessionId = React.useSyncExternalStore(session.subscribe, session.getSnapshot)
     const localeVersion = React.useSyncExternalStore(strings.subscribe, strings.version)
-    const enabled = state.prefs.ticker.length > 0
+    const enabled = state.prefs.settings.showTicker !== false && state.prefs.ticker.length > 0
     const layout = useTickerLayout(sessionId, enabled)
     const watching = Boolean(sessionId && layout && enabled)
     React.useEffect(() => {

@@ -182,13 +182,17 @@ export function apply(ctx) {
 
   ctx.effect(() => {
     const onKey = event => {
-      const combo = store.get().prefs.settings.shortcut
-      if (!combo || event.repeat) return
+      const { settings } = store.get().prefs
+      if (event.repeat) return
       const target = event.target
       if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || ''))) return
-      if (!matchesShortcut(event, combo)) return
-      event.preventDefault()
-      togglePanel()
+      if (settings.shortcut && matchesShortcut(event, settings.shortcut)) {
+        event.preventDefault()
+        togglePanel()
+      } else if (settings.tickerShortcut && matchesShortcut(event, settings.tickerShortcut)) {
+        event.preventDefault()
+        store.configure({ showTicker: !settings.showTicker })
+      }
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)

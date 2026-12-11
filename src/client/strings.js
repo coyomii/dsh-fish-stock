@@ -48,6 +48,10 @@ const zh = {
   'settings.shortcut.none': '未设置',
   'settings.shortcut.clear': '清除',
   'settings.shortcut.hint': '任意位置按下该组合键，打开或关闭行情面板',
+  'settings.showTicker': '显示对话栏行情',
+  'settings.showTicker.hint': '关闭后对话栏里的固定行情芯片隐藏，固定关系保留',
+  'settings.tickerShortcut': '对话栏行情快捷键',
+  'settings.tickerShortcut.hint': '显示或隐藏对话栏里的固定行情',
   'settings.source': '行情来自新浪财经和腾讯财经。报价时间以数据源为准。',
 
   'ticker.section': '对话栏固定行情',
@@ -215,6 +219,10 @@ const en = {
   'settings.shortcut.none': 'Not set',
   'settings.shortcut.clear': 'Clear',
   'settings.shortcut.hint': 'Opens or closes the quote panel from anywhere',
+  'settings.showTicker': 'Show composer quotes',
+  'settings.showTicker.hint': 'Turning this off hides the pinned chips in the composer; pins stay',
+  'settings.tickerShortcut': 'Composer quotes shortcut',
+  'settings.tickerShortcut.hint': 'Shows or hides the pinned quotes in the composer',
   'settings.source': 'Quotes come from Sina and Tencent. Quote times follow the source.',
 
   'ticker.section': 'Pinned in the composer',

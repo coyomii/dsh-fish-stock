@@ -42,3 +42,11 @@ test('settings keeps a custom shortcut and falls back to the default', () => {
   assert.equal(settings({ interval: 10, upColor: 'red', shortcut: 'ctrl+shift+s' }).shortcut, 'Ctrl+Shift+S')
   assert.equal(settings({ interval: 10, upColor: 'red', shortcut: 'nonsense' }).shortcut, null)
 })
+
+test('settings carries the composer shortcut and its visibility', () => {
+  assert.equal(settings({}).tickerShortcut, DEFAULT_SETTINGS.tickerShortcut)
+  assert.equal(settings({ interval: 10, upColor: 'red', tickerShortcut: 'alt+shift+t' }).tickerShortcut, 'Alt+Shift+T')
+  assert.equal(settings({ interval: 10, upColor: 'red', tickerShortcut: null }).tickerShortcut, null)
+  assert.equal(settings({ interval: 10, upColor: 'red' }).showTicker, true)
+  assert.equal(settings({ interval: 10, upColor: 'red', showTicker: false }).showTicker, false)
+})

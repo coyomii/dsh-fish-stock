@@ -317,12 +317,8 @@ function TickerSettings({ prefs, cached, store }) {
     })) : h('p', { className: 'sw-section-empty' }, t('ticker.empty')))
 }
 
-function SettingsView({ prefs, cached, stats, store, onDone }) {
-  const [draft, setDraft] = React.useState('')
-  const [transfer, setTransfer] = React.useState(null)
-  const [copied, setCopied] = React.useState(false)
+function ShortcutField({ label, hint, value, onChange }) {
   const [recording, setRecording] = React.useState(false)
-
   React.useEffect(() => {
     if (!recording) return
     const onKey = event => {
@@ -331,12 +327,30 @@ function SettingsView({ prefs, cached, stats, store, onDone }) {
       if (event.key === 'Escape') { setRecording(false); return }
       const combo = eventCombo(event)
       if (!combo) return
-      store.configure({ shortcut: combo })
+      onChange(combo)
       setRecording(false)
     }
     document.addEventListener('keydown', onKey, true)
     return () => document.removeEventListener('keydown', onKey, true)
-  }, [recording, store])
+  }, [recording, onChange])
+  return h('div', { className: 'sw-setting' },
+    h('div', { className: 'sw-setting-copy' },
+      h('span', { className: 'sw-setting-label' }, label),
+      h('small', null, hint)),
+    h('button', {
+      type: 'button', className: 'sw-shortcut', 'data-recording': recording || undefined,
+      'aria-label': label, onClick: () => setRecording(!recording),
+    }, recording ? t('settings.shortcut.press') : (value || t('settings.shortcut.none'))),
+    h('button', {
+      type: 'button', className: 'sw-text sw-setting-clear',
+      disabled: !value || recording, onClick: () => onChange(null),
+    }, t('settings.shortcut.clear')))
+}
+
+function SettingsView({ prefs, cached, stats, store, onDone }) {
+  const [draft, setDraft] = React.useState('')
+  const [transfer, setTransfer] = React.useState(null)
+  const [copied, setCopied] = React.useState(false)
 
   async function copyAll() {
     const text = JSON.stringify(store.exportPrefs(), null, 2)
@@ -375,19 +389,24 @@ function SettingsView({ prefs, cached, stats, store, onDone }) {
           className: 'sw-select', value: prefs.settings.upColor,
           onChange: e => store.configure({ upColor: e.target.value }),
         }, h('option', { value: 'red' }, t('settings.upColor.red')), h('option', { value: 'green' }, t('settings.upColor.green')))),
+      h(ShortcutField, {
+        label: t('settings.shortcut'), hint: t('settings.shortcut.hint'),
+        value: prefs.settings.shortcut,
+        onChange: combo => store.configure({ shortcut: combo }),
+      }),
       h('div', { className: 'sw-setting' },
         h('div', { className: 'sw-setting-copy' },
-          h('span', { className: 'sw-setting-label' }, t('settings.shortcut')),
-          h('small', null, t('settings.shortcut.hint'))),
-        h('button', {
-          type: 'button', className: 'sw-shortcut', 'data-recording': recording || undefined,
-          'aria-label': t('settings.shortcut'), onClick: () => setRecording(!recording),
-        }, recording ? t('settings.shortcut.press') : (prefs.settings.shortcut || t('settings.shortcut.none'))),
-        h('button', {
-          type: 'button', className: 'sw-text sw-setting-clear',
-          disabled: !prefs.settings.shortcut || recording,
-          onClick: () => store.configure({ shortcut: null }),
-        }, t('settings.shortcut.clear')))),
+          h('span', { className: 'sw-setting-label' }, t('settings.showTicker')),
+          h('small', null, t('settings.showTicker.hint'))),
+        h('input', {
+          type: 'checkbox', className: 'sw-switch', checked: prefs.settings.showTicker,
+          onChange: event => store.configure({ showTicker: event.target.checked }),
+        })),
+      h(ShortcutField, {
+        label: t('settings.tickerShortcut'), hint: t('settings.tickerShortcut.hint'),
+        value: prefs.settings.tickerShortcut,
+        onChange: combo => store.configure({ tickerShortcut: combo }),
+      })),
     h(TickerSettings, { prefs, cached, store }),
     h('section', { className: 'sw-section' },
       h('h4', null, t('settings.data')),

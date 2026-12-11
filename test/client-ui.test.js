@@ -218,6 +218,14 @@ test('volume and turnover shorten to 亿 and 万', () => {
   assert.equal(compactCount(null), '—')
 })
 
+test('the composer quote visibility persists across reloads', () => {
+  const storage = memoryStorage()
+  const store = createStore(storage)
+  store.configure({ showTicker: false })
+  assert.equal(store.get().prefs.settings.showTicker, false)
+  assert.equal(createStore(storage).get().prefs.settings.showTicker, false)
+})
+
 test('an unrecognized import leaves the watchlist unchanged', () => {
   const storage = memoryStorage({ [PREFS]: JSON.stringify({ rows: [{ id: 'HK.00700', name: '腾讯控股' }] }) })
   const store = createStore(storage)
