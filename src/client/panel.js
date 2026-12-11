@@ -428,7 +428,9 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const [lookup, setLookup] = React.useState({ key: '', matches: [], issue: null })
     const [finding, setFinding] = React.useState(false)
     const [sort, setSort] = React.useState('manual')
+    const [stripEdges, setStripEdges] = React.useState({ left: false, right: false })
     const queryRef = React.useRef(null)
+    const stripRef = React.useRef(null)
     const listRef = React.useRef(null)
     const searchRef = React.useRef(null)
     const panelRef = React.useRef(null)
@@ -592,6 +594,29 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       wrap.scrollTop = scrollByGroup.current.get(activeGroup.id) ?? 0
     }, [activeGroup.id])
 
+    const updateStripEdges = React.useCallback(() => {
+      const node = stripRef.current
+      if (!node) return
+      const left = node.scrollLeft > 1
+      const right = node.scrollLeft + node.clientWidth < node.scrollWidth - 1
+      setStripEdges(current => (current.left === left && current.right === right ? current : { left, right }))
+    }, [])
+
+    const scrollStrip = React.useCallback(direction => {
+      stripRef.current?.scrollBy({ left: direction * 96, behavior: 'smooth' })
+    }, [])
+
+    React.useLayoutEffect(() => { updateStripEdges() })
+    React.useEffect(() => {
+      const node = stripRef.current
+      if (!node || typeof ResizeObserver === 'undefined') return
+      const observer = new ResizeObserver(updateStripEdges)
+      observer.observe(node)
+      return () => observer.disconnect()
+    }, [updateStripEdges])
+    React.useEffect(() => {
+      stripRef.current?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }, [activeGroup.id])
     const openRowMenu = React.useCallback((row, event) => {
       setRowMenu({ rowId: row.id, x: event.clientX, y: event.clientY, trigger: event.currentTarget })
     }, [])
@@ -641,14 +666,23 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               h(IconButton, { name: 'close', label: t('action.closeSearch'), onClick: closeSearch }))
             : h('div', { className: 'sw-toolbar' },
               h(IconButton, { name: 'search', label: t('action.search'), onClick: () => { setShowSettings(false); setSearching(true) } }),
-              h('div', { className: 'sw-group-tabs' },
-                groups.map(group => h('button', {
-                  key: group.id, type: 'button', className: 'sw-group-pill',
-                  'data-active': group.id === activeGroup.id || undefined,
-                  title: t('group.count', { name: groupName(group), count: group.ids.length }),
-                  onClick: () => switchGroup(group.id),
-                  onContextMenu: event => { event.preventDefault(); setGroupMenu({ id: group.id, x: event.clientX, y: event.clientY }) },
-                }, h('span', null, groupName(group)), h('small', null, group.ids.length)))),
+              h('div', { className: 'sw-group-wrap' },
+                h('div', { className: 'sw-group-tabs', ref: stripRef, onScroll: updateStripEdges },
+                  groups.map(group => h('button', {
+                    key: group.id, type: 'button', className: 'sw-group-pill',
+                    'data-active': group.id === activeGroup.id || undefined,
+                    title: t('group.count', { name: groupName(group), count: group.ids.length }),
+                    onClick: () => switchGroup(group.id),
+                    onContextMenu: event => { event.preventDefault(); setGroupMenu({ id: group.id, x: event.clientX, y: event.clientY }) },
+                  }, h('span', null, groupName(group)), h('small', null, group.ids.length)))),
+                stripEdges.left && h('button', {
+                  type: 'button', className: 'sw-strip-arrow sw-strip-left',
+                  'aria-label': t('group.scrollBack'), onClick: () => scrollStrip(-1),
+                }, '‹'),
+                stripEdges.right && h('button', {
+                  type: 'button', className: 'sw-strip-arrow sw-strip-right',
+                  'aria-label': t('group.scrollForward'), onClick: () => scrollStrip(1),
+                }, '›')),
               h('button', {
                 type: 'button', className: 'sw-group-add',
                 title: t('group.new'), 'aria-label': t('group.new'), onClick: () => startCreate(),
