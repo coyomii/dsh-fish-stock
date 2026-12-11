@@ -12,9 +12,9 @@ const beijing = '2026-12-04T'
 const item = symbol('sh600519')
 const hk = symbol('hk700')
 
-function sinaLine({ code = 'sh600519', name = '贵州茅台', open = 98, close = 100, last = 102, status = '00' } = {}) {
+function sinaLine({ code = 'sh600519', name = '贵州茅台', open = 98, close = 100, last = 102, status = '00', high = 103, low = 97, volume = 1234500, amount = 123456789 } = {}) {
   const fields = Array(33).fill('')
-  for (const [key, value] of Object.entries({ 0: name, 1: open, 2: close, 3: last, 30: '2026-12-04', 31: '10:27:11', 32: status })) fields[key] = value
+  for (const [key, value] of Object.entries({ 0: name, 1: open, 2: close, 3: last, 4: high, 5: low, 8: volume, 9: amount, 30: '2026-12-04', 31: '10:27:11', 32: status })) fields[key] = value
   return 'var hq_str_' + code + '="' + fields.join(',') + '";'
 }
 
@@ -41,6 +41,10 @@ test('Sina handles multiple lines, dates, no-trade rows and an empty response', 
   assert.equal(rows[0].name, '贵州茅台')
   assert.equal(rows[0].quoteAt, time)
   assert.equal(rows[0].previousClose, 100)
+  assert.equal(rows[0].high, 103)
+  assert.equal(rows[0].low, 97)
+  assert.equal(rows[0].volume, 1234500)
+  assert.equal(rows[0].amount, 123456789)
   assert.equal(rows[0].fetchedAt, time + 50)
   assert.equal(rows[1].last, null)
   assert.equal(rows[1].halted, true)
@@ -74,9 +78,17 @@ test('Tencent parses indexed quote fields and isolates missing codes', () => {
   fields[4] = '100'
   fields[5] = '98'
   fields[30] = '2026/12/04 10:27:11'
+  fields[33] = '101'
+  fields[34] = '96'
+  fields[6] = '1000'
+  fields[37] = '100000'
   const rows = parseTencent(JSON.stringify({ r_hk00700: fields }), [hk, symbol('hk00941')], time)
   assert.equal(rows[0].quoteAt, time)
   assert.equal(rows[0].changePct, -1)
+  assert.equal(rows[0].high, 101)
+  assert.equal(rows[0].low, 96)
+  assert.equal(rows[0].volume, 1000)
+  assert.equal(rows[0].amount, 100000)
   assert.equal(rows[1].last, null)
   assert.throws(() => parseTencent('{"error":true}', [hk], time), { code: 'format' })
 })

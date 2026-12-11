@@ -1,5 +1,5 @@
 import React from 'react'
-import { direction, displayPct, displayTime, displayValue, INTERVALS, SEEDS, symbol } from '../shared/model.js'
+import { compactCount, direction, displayPct, displayTime, displayValue, INTERVALS, SEEDS, symbol } from '../shared/model.js'
 import { displayClockSeconds, fullClock } from '../shared/time.js'
 import { strings, t } from './strings.js'
 import { quoteStatus, quoteTimeLabel, sameSession, shouldFlash, statusKind, statusText, summarizeQuotes } from './view.js'
@@ -211,7 +211,11 @@ function Detail({
   const facts = [
     [t('row.prevClose'), priceText(quote?.previousClose)],
     [t('row.open'), priceText(quote?.open)],
+    [t('row.high'), priceText(quote?.high)],
+    [t('row.low'), priceText(quote?.low)],
     [t('row.change'), displayValue(quote?.change, { sign: true })],
+    [t('row.amount'), compactCount(quote?.amount)],
+    [t('row.volume'), compactCount(quote?.volume)],
     [t('row.currency'), currency(row.id)],
   ]
   return h('div', {

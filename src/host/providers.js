@@ -35,9 +35,11 @@ function quoteTime(text) {
   return Number.isFinite(time) ? time : null
 }
 
-function record(id, name, last, previousClose, open, at, provider, fetchedAt, halted = false) {
+function record(id, name, last, previousClose, open, at, provider, fetchedAt, halted = false, stats = null) {
   return {
     id, name: cleanName(name), last, previousClose, open, quoteAt: at, fetchedAt, provider, halted,
+    high: stats?.high ?? null, low: stats?.low ?? null,
+    volume: stats?.volume ?? null, amount: stats?.amount ?? null,
     ...moves(last, previousClose),
   }
 }
@@ -58,7 +60,9 @@ export function parseSina(body, fetchedAt) {
       ? positive(f[6]) ?? positive(f[7]) ?? positive(f[1])
       : null
     return [record(tick.id, f[0], last ?? indicative, positive(f[2]), positive(f[1]),
-      at, 'sina', fetchedAt, f[32] === '03')]
+      at, 'sina', fetchedAt, f[32] === '03', {
+        high: positive(f[4]), low: positive(f[5]), volume: positive(f[8]), amount: positive(f[9]),
+      })]
   })
 }
 
@@ -70,7 +74,10 @@ export function parseTencent(body, expected, fetchedAt) {
     const fields = data['r_hk' + tick.code]
     return Array.isArray(fields)
       ? record(tick.id, fields[1], positive(fields[3]), positive(fields[4]), positive(fields[5]),
-        quoteTime(fields[30]), 'tencent', fetchedAt)
+        quoteTime(fields[30]), 'tencent', fetchedAt, false, {
+          high: positive(fields[33]), low: positive(fields[34]),
+          volume: positive(fields[6]), amount: positive(fields[37]),
+        })
       : record(tick.id, '', null, null, null, null, 'tencent', fetchedAt)
   })
   if (Object.keys(data).length && !Object.keys(data).some(key => /^r_hk\d{5}$/i.test(key))) {

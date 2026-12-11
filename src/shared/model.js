@@ -66,3 +66,14 @@ export function displayValue(value, { sign = false, decimals = 2 } = {}) {
 
 export const displayPct = value => Number.isFinite(value) ? displayValue(value, { sign: true }) + '%' : '—'
 export const direction = value => !Number.isFinite(value) || Math.abs(value) < 0.005 ? 'flat' : value > 0 ? 'up' : 'down'
+
+/**
+ * Volume and turnover arrive in shares and yuan, which are unreadable at seven
+ * digits. Shorten to 亿/万 while keeping two decimals, as broker cards do.
+ */
+export function compactCount(value) {
+  if (!Number.isFinite(value) || value <= 0) return '—'
+  if (value >= 1e8) return (value / 1e8).toFixed(2) + '亿'
+  if (value >= 1e4) return (value / 1e4).toFixed(2) + '万'
+  return String(Math.round(value))
+}

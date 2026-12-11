@@ -5,6 +5,7 @@ const nullableNumber = z.number().nullable()
 
 export const quoteSchema = z.object({
   id: z.string(), name: z.string(), last: nullableNumber, previousClose: nullableNumber, open: nullableNumber,
+  high: nullableNumber, low: nullableNumber, volume: nullableNumber, amount: nullableNumber,
   change: nullableNumber, changePct: nullableNumber, quoteAt: nullableNumber, fetchedAt: z.number(),
   provider: z.string(), halted: z.boolean(),
 })

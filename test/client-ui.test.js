@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { MAX_SYMBOLS, symbol } from '../src/shared/model.js'
+import { compactCount, MAX_SYMBOLS, symbol } from '../src/shared/model.js'
 import { createQuoteService } from '../src/host/service.js'
 import { MARKET_FEEDS, FEED_NAMES } from '../src/host/providers.js'
 import { createStore, parseImport, PREFS, RECENTS, STATS } from '../src/client/state.js'
@@ -204,6 +204,15 @@ test('recently added symbols are remembered, deduplicated and capped', () => {
   store.clearRecents()
   assert.equal(store.get().recents.length, 0)
   assert.equal(storage.getItem(RECENTS), '[]')
+})
+
+test('volume and turnover shorten to 亿 and 万', () => {
+  assert.equal(compactCount(3253481878), '32.53亿')
+  assert.equal(compactCount(6101428124), '61.01亿')
+  assert.equal(compactCount(3977347), '397.73万')
+  assert.equal(compactCount(1234), '1234')
+  assert.equal(compactCount(0), '—')
+  assert.equal(compactCount(null), '—')
 })
 
 test('an unrecognized import leaves the watchlist unchanged', () => {
