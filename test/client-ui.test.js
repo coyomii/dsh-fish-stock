@@ -101,7 +101,7 @@ test('import merges new symbols, skips duplicates and stops at the cap', () => {
   assert.equal(full.get().prefs.rows.length, MAX_SYMBOLS)
 })
 
-test('export carries the watchlist, pins and preferences', () => {
+test('export carries the watchlist, groups, pins and preferences', () => {
   const store = createStore(memoryStorage())
   store.add(item)
   store.add(hk)
@@ -109,23 +109,26 @@ test('export carries the watchlist, pins and preferences', () => {
   store.pin(item.id)
   store.configure({ interval: 15 })
   const exported = store.exportPrefs()
-  assert.equal(exported.version, 1)
+  assert.equal(exported.version, 2)
   assert.deepEqual(exported.rows.map(row => row.id), [item.id, hk.id])
+  assert.deepEqual(exported.groups.map(group => group.id), ['default'])
+  assert.deepEqual(exported.groups[0].ids, [item.id, hk.id])
+  assert.equal(exported.activeGroup, 'default')
   assert.deepEqual(exported.ticker, [hk.id])
   assert.equal(exported.pinned, item.id)
   assert.equal(exported.settings.interval, 15)
 })
 
-test('moving to an index reorders both lists', () => {
+test('moving to an index reorders the active group', () => {
   const store = createStore(memoryStorage())
   const third = symbol('SZ.000001')
   store.add(item)
   store.add(hk)
   store.add(third)
   store.moveTo(third.id, 0)
-  assert.deepEqual(store.get().prefs.rows.map(row => row.id), [third.id, item.id, hk.id])
+  assert.deepEqual(store.get().prefs.groups[0].ids, [third.id, item.id, hk.id])
   store.moveTo(item.id, 99)
-  assert.deepEqual(store.get().prefs.rows.map(row => row.id), [third.id, hk.id, item.id])
+  assert.deepEqual(store.get().prefs.groups[0].ids, [third.id, hk.id, item.id])
 
   store.toggleTicker(item.id)
   store.toggleTicker(hk.id)
