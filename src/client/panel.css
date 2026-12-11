@@ -217,9 +217,16 @@
 }
 .sw-menu-item { border: 0; border-radius: 5px; background: transparent; padding: 6px 8px; font-size: 12px; text-align: start; }
 .sw-menu-item:not(:disabled):hover { background: var(--dsw-alias-interactive-bg-hover, rgba(106, 117, 128, .14)); }
-.sw-menu-item[data-danger] { color: var(--sw-red); }
+.sw-menu-item[data-danger] { color: #b42a40; }
+@media (prefers-color-scheme: dark) { .sw-menu-item[data-danger] { color: #ff8c9a; } }
+:is(.dark, [data-theme="dark"]) .sw-menu-item[data-danger] { color: #ff8c9a; }
 .sw-menu-sep { height: 1px; margin: 3px 2px; background: var(--dsw-alias-border-l3, #e0e8ef); }
-.sw-confirm { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; font-size: 11px; }
+.sw-confirm {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  margin-top: 8px; padding: 6px 8px; border-radius: 7px;
+  background: color-mix(in srgb, var(--sw-red) 10%, transparent);
+  font-size: 11px;
+}
 
 .sw-text { background: transparent; border: 0; border-radius: 5px; padding: 4px 6px; font-size: 12px; }
 .sw-text:not(:disabled):hover { background: color-mix(in srgb, currentColor 8%, transparent); }

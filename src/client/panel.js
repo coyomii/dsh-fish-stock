@@ -1,4 +1,5 @@
 import React from 'react'
+import { createPortal } from 'react-dom'
 import { compactCount, direction, displayPct, displayTime, displayValue, INTERVALS, SEEDS, symbol } from '../shared/model.js'
 import { displayClockSeconds, fullClock } from '../shared/time.js'
 import { strings, t } from './strings.js'
@@ -95,16 +96,16 @@ function Menu({ x, y, items, onClose }) {
       window.removeEventListener('resize', dismiss)
     }
   }, [onClose])
-  return h('div', {
+  return createPortal(h('div', {
     className: 'sw-menu', role: 'menu', ref: root,
-    style: { position: 'fixed', left: point.left + 'px', top: point.top + 'px' },
+    style: { left: point.left + 'px', top: point.top + 'px' },
   }, items.map((item, index) => item.separator
     ? h('div', { key: 'sep' + index, className: 'sw-menu-sep', role: 'separator' })
     : h('button', {
       key: item.key ?? index, type: 'button', role: 'menuitem', className: 'sw-menu-item',
       disabled: item.disabled || undefined, 'data-danger': item.danger || undefined,
       onClick: () => { item.onSelect(); onClose(false) },
-    }, item.label)))
+    }, item.label))))
 }
 
 /**
@@ -208,6 +209,10 @@ function Detail({
     const box = more.current?.getBoundingClientRect()
     setMenuAt(box ? { x: Math.max(6, box.right - 168), y: box.bottom + 4 } : { x: window.innerWidth - 180, y: 160 })
   }, [])
+  const confirmRef = React.useRef(null)
+  React.useEffect(() => {
+    if (confirm) confirmRef.current?.querySelector('button')?.focus({ preventScroll: true })
+  }, [confirm])
   const facts = [
     [t('row.prevClose'), priceText(quote?.previousClose)],
     [t('row.open'), priceText(quote?.open)],
@@ -243,6 +248,16 @@ function Detail({
           type: 'button', className: 'sw-close',
           title: t('action.closeDetail'), 'aria-label': t('action.closeDetail'), onClick: onClose,
         }, '×'))),
+    confirm && h('div', { className: 'sw-confirm', role: 'alert', ref: confirmRef },
+      h('span', null, t('row.confirm')),
+      h('button', {
+        type: 'button', className: 'sw-text',
+        onClick: () => { onCancelRemove(); more.current?.focus({ preventScroll: true }) },
+      }, t('action.cancel')),
+      h('button', {
+        type: 'button', className: 'sw-text sw-danger',
+        onClick: () => { store.remove(row.id); onCancelRemove() },
+      }, t('action.remove'))),
     h('div', { className: 'sw-facts' },
       facts.map(([label, value], index) => h('div', { key: index, className: 'sw-fact' },
         h('dt', null, label), h('dd', null, value)))),
@@ -251,12 +266,6 @@ function Detail({
         t('row.quote', { time: quoteTimeLabel(quote?.quoteAt) }) + (quote ? ' · ' + sourceName(quote.provider) : '')),
       h('p', { title: t('row.timeTitle', { time: fullTime(quote?.fetchedAt) }) },
         t('row.fetched', { time: quoteTimeLabel(quote?.fetchedAt) }))),
-    confirm && h('div', { className: 'sw-confirm', role: 'group' }, h('span', null, t('row.confirm')),
-      h('button', { type: 'button', className: 'sw-text', onClick: onCancelRemove }, t('action.cancel')),
-      h('button', {
-        type: 'button', className: 'sw-text sw-danger',
-        onClick: () => { store.remove(row.id); onCancelRemove() },
-      }, t('action.remove'))),
     menuAt && h(Menu, {
       x: menuAt.x, y: menuAt.y,
       items: rowActions({
