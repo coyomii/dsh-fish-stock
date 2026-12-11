@@ -176,9 +176,10 @@
 .sw-identity { display: grid; gap: 1px; min-width: 0; }
 .sw-name { font-size: 14px; font-weight: 620; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sw-code {
-  display: flex; align-items: center; gap: 5px; min-width: 0;
+  display: flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap;
   font-size: 11px; color: var(--sw-muted); font-variant-numeric: tabular-nums;
 }
+.sw-code-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sw-price {
   text-align: right; white-space: nowrap;
   font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums;
@@ -198,7 +199,7 @@
   .sw-row[data-flash] .sw-price { animation: none; }
 }
 
-.sw-status { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; color: var(--sw-muted); }
+.sw-status { display: inline-flex; align-items: center; gap: 3px; flex: none; font-size: 10px; color: var(--sw-muted); white-space: nowrap; }
 .sw-status-dot { width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
 .sw-status[data-kind="warn"] { color: #a16207; }
 .sw-status[data-kind="error"] { color: var(--sw-red); }
