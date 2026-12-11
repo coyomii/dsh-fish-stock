@@ -426,9 +426,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const [lookup, setLookup] = React.useState({ key: '', matches: [], issue: null })
     const [finding, setFinding] = React.useState(false)
     const [sort, setSort] = React.useState('manual')
-    const [sortMenu, setSortMenu] = React.useState(null)
     const queryRef = React.useRef(null)
-    const groupButtonRef = React.useRef(null)
     const listRef = React.useRef(null)
     const searchRef = React.useRef(null)
     const panelRef = React.useRef(null)
@@ -592,16 +590,6 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       wrap.scrollTop = scrollByGroup.current.get(activeGroup.id) ?? 0
     }, [activeGroup.id])
 
-    const openGroupMenu = React.useCallback(() => {
-      const box = groupButtonRef.current?.getBoundingClientRect()
-      setGroupMenu(box ? { x: box.left, y: box.bottom + 4 } : { x: 14, y: 70 })
-    }, [])
-
-    const openSortMenu = React.useCallback(element => {
-      const box = element?.getBoundingClientRect?.()
-      setSortMenu(box ? { x: Math.max(6, box.right - 160), y: box.bottom + 4 } : { x: 120, y: 70 })
-    }, [])
-
     const openRowMenu = React.useCallback((row, event) => {
       setRowMenu({ rowId: row.id, x: event.clientX, y: event.clientY, trigger: event.currentTarget })
     }, [])
@@ -651,14 +639,19 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               h(IconButton, { name: 'close', label: t('action.closeSearch'), onClick: closeSearch }))
             : h('div', { className: 'sw-toolbar' },
               h(IconButton, { name: 'search', label: t('action.search'), onClick: () => { setShowSettings(false); setSearching(true) } }),
+              h('div', { className: 'sw-group-tabs' },
+                groups.map(group => h('button', {
+                  key: group.id, type: 'button', className: 'sw-group-pill',
+                  'data-active': group.id === activeGroup.id || undefined,
+                  title: t('group.count', { name: groupName(group), count: group.ids.length }),
+                  onClick: () => switchGroup(group.id),
+                  onContextMenu: event => { event.preventDefault(); setGroupMenu({ id: group.id, x: event.clientX, y: event.clientY }) },
+                }, h('span', null, groupName(group)), h('small', null, group.ids.length)))),
               h('button', {
-                type: 'button', className: 'sw-group-btn', ref: groupButtonRef,
-                'aria-haspopup': 'menu', 'aria-expanded': Boolean(groupMenu),
-                title: t('group.count', { name: groupName(activeGroup), count: activeGroup.ids.length }),
-                onClick: openGroupMenu,
-              }, h('span', { className: 'sw-group-btn-name' }, groupName(activeGroup)), h('small', null, activeGroup.ids.length), h('span', { className: 'sw-group-btn-chevron' }, icon('down'))),
+                type: 'button', className: 'sw-group-add',
+                title: t('group.new'), 'aria-label': t('group.new'), onClick: () => startCreate(),
+              }, '+'),
               h('div', { className: 'sw-spacer' }),
-              h(IconButton, { name: 'sort', label: t('sort.label'), active: sort !== 'manual', 'aria-expanded': Boolean(sortMenu), onClick: event => openSortMenu(event.currentTarget) }),
               h(IconButton, { name: 'refresh', label: t('action.refresh'), disabled: loading || !rows.length, onClick: () => void refresh() }),
               h(IconButton, { name: 'settings', label: t('action.settings'), active: showSettings, 'aria-expanded': showSettings, onClick: () => { setSearching(false); setShowSettings(!showSettings) } })),
           h('div', {
@@ -713,7 +706,16 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               }))
               : h('p', { className: 'sw-message' }, t('search.recentEmpty')))),
           rows.length > 0 && h('div', { className: 'sw-columns' },
-            h('span', null, t('columns.name')), h('span', null, t('columns.price')), h('span', null, t('columns.change'))),
+            h('button', {
+              type: 'button', className: 'sw-col', 'data-active': sort === 'manual' || undefined,
+              title: t('sort.manual'), onClick: () => setSort('manual'),
+            }, t('columns.name'), sort === 'manual' ? h('span', { className: 'sw-col-caret' }, '↕') : null),
+            h('span', null, t('columns.price')),
+            h('button', {
+              type: 'button', className: 'sw-col sw-col-end', 'data-active': sort !== 'manual' || undefined,
+              title: sort === 'fall' ? t('sort.fall') : t('sort.rise'),
+              onClick: () => setSort(sort === 'rise' ? 'fall' : 'rise'),
+            }, t('columns.change'), sort !== 'manual' ? h('span', { className: 'sw-col-caret' }, sort === 'rise' ? '▾' : '▴') : null)),
           h('div', {
             className: 'sw-list-wrap', ref: listRef,
             onScroll: () => {
@@ -782,29 +784,22 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               onClose: closeRowMenu,
             })
           })(),
-          groupMenu && h(Menu, {
-            x: groupMenu.x, y: groupMenu.y,
-            items: [
-              ...groups.map(group => ({
-                key: group.id,
-                label: groupName(group) + ' (' + group.ids.length + ')',
-                disabled: group.id === activeGroup.id,
-                onSelect: () => switchGroup(group.id),
-              })),
-              { key: 'sep', separator: true },
-              { key: 'new', label: t('group.new'), onSelect: () => startCreate() },
-              { key: 'rename', label: t('group.rename'), onSelect: () => startRename(activeGroup) },
-              { key: 'delete', label: t('group.delete'), danger: true, disabled: activeGroup.id === DEFAULT_GROUP, onSelect: () => setGroupDelete(activeGroup.id) },
-            ],
-            onClose: () => setGroupMenu(null),
-          }),
-          sortMenu && h(Menu, {
-            x: sortMenu.x, y: sortMenu.y,
-            items: [['manual', t('sort.manual')], ['rise', t('sort.rise')], ['fall', t('sort.fall')]].map(([value, label]) => ({
-              key: value, label, disabled: value === sort, onSelect: () => setSort(value),
-            })),
-            onClose: () => setSortMenu(null),
-          }),
+          groupMenu && (() => {
+            const group = groups.find(item => item.id === groupMenu.id)
+            if (!group) return null
+            const index = groups.findIndex(item => item.id === group.id)
+            return h(Menu, {
+              x: groupMenu.x, y: groupMenu.y,
+              items: [
+                { key: 'rename', label: t('group.rename'), onSelect: () => startRename(group) },
+                { key: 'left', label: t('group.moveLeft'), disabled: group.id === DEFAULT_GROUP || index <= 1, onSelect: () => store.moveGroup(group.id, -1) },
+                { key: 'right', label: t('group.moveRight'), disabled: group.id === DEFAULT_GROUP || index >= groups.length - 1, onSelect: () => store.moveGroup(group.id, 1) },
+                { key: 'sep', separator: true },
+                { key: 'delete', label: t('group.delete'), danger: true, disabled: group.id === DEFAULT_GROUP, onSelect: () => setGroupDelete(group.id) },
+              ],
+              onClose: () => setGroupMenu(null),
+            })
+          })(),
           moveMenu && (() => {
             const stockId = moveMenu.stockId
             if (!rowsById.has(stockId)) return null
