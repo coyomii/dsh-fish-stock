@@ -112,7 +112,7 @@
 .sw-icon-button:not(:disabled):hover, .sw-icon-button[data-on] { background: var(--sw-paper); color: var(--sw-accent); }
 
 /* Breadth: a 3px proportional bar under the toolbar, counts live in the footer. */
-.sw-breadth-row { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 14px 6px; }
+.sw-breadth-row { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 6px 6px 14px; }
 .sw-breadth-counts {
   flex: none; display: inline-flex; gap: 2px;
   font-size: 10.5px; color: var(--sw-muted); white-space: nowrap;
