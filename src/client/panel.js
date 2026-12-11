@@ -105,7 +105,7 @@ function Menu({ x, y, items, onClose }) {
       key: item.key ?? index, type: 'button', role: 'menuitem', className: 'sw-menu-item',
       disabled: item.disabled || undefined, 'data-danger': item.danger || undefined,
       onClick: () => { item.onSelect(); onClose(false) },
-    }, item.label))))
+    }, item.label))), document.body)
 }
 
 /**
