@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { sortRows } from '../src/client/sort.js'
+
+const rows = [
+  { id: 'SH.600519', name: '贵州茅台' },
+  { id: 'SZ.300750', name: '宁德时代' },
+  { id: 'SZ.000001', name: '平安银行' },
+  { id: 'SH.601318', name: '中国平安' },
+]
+
+test('name sorting follows 拼音 order and reverses on demand', () => {
+  const asc = sortRows(rows, { sort: 'name' }).map(row => row.name)
+  assert.deepEqual(asc, ['贵州茅台', '宁德时代', '平安银行', '中国平安'])
+  const desc = sortRows(rows, { sort: 'nameDesc' }).map(row => row.name)
+  assert.deepEqual(desc, [...asc].reverse())
+})
+
+test('manual order is untouched and pinned floats first', () => {
+  assert.deepEqual(sortRows(rows, { sort: 'manual' }).map(row => row.id), rows.map(row => row.id))
+  const pinned = sortRows(rows, { sort: 'name', pinned: 'SH.601318' }).map(row => row.id)
+  assert.equal(pinned[0], 'SH.601318')
+  assert.deepEqual(sortRows(rows, { sort: 'rise', pinned: 'SH.601318' })[0].id, 'SH.601318')
+})
+
+test('change sorting puts gainers first and unquoted rows last', () => {
+  const cached = {
+    'SH.600519': { changePct: 1.2 },
+    'SZ.300750': { changePct: -3.4 },
+    'SZ.000001': { changePct: 0 },
+  }
+  assert.deepEqual(
+    sortRows(rows, { sort: 'rise', cached }).map(row => row.id),
+    ['SH.600519', 'SZ.000001', 'SZ.300750', 'SH.601318'],
+  )
+  assert.deepEqual(
+    sortRows(rows, { sort: 'fall', cached }).map(row => row.id),
+    ['SZ.300750', 'SZ.000001', 'SH.600519', 'SH.601318'],
+  )
+})

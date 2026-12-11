@@ -91,6 +91,11 @@ const zh = {
 
   'sort.label': '排序',
   'sort.manual': '自选顺序',
+  'sort.byName': '按名称升序',
+  'sort.byNameDesc': '按名称降序',
+  'sort.byRise': '按涨幅排序',
+  'sort.byFall': '按跌幅排序',
+  'sort.restore': '恢复自选顺序',
   'sort.rise': '涨幅优先',
   'sort.fall': '跌幅优先',
 
@@ -266,6 +271,11 @@ const en = {
 
   'sort.label': 'Sort',
   'sort.manual': 'List order',
+  'sort.byName': 'Sort by name',
+  'sort.byNameDesc': 'Sort by name (desc)',
+  'sort.byRise': 'Gainers first',
+  'sort.byFall': 'Losers first',
+  'sort.restore': 'Back to list order',
   'sort.rise': 'Gainers first',
   'sort.fall': 'Losers first',
 

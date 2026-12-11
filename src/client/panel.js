@@ -5,6 +5,7 @@ import { displayClockSeconds, fullClock } from '../shared/time.js'
 import { DEFAULT_GROUP } from './state.js'
 import { eventCombo } from '../shared/shortcut.js'
 import { strings, t } from './strings.js'
+import { sortRows } from './sort.js'
 import { quoteStatus, quoteTimeLabel, sameSession, shouldFlash, statusKind, statusText, summarizeQuotes } from './view.js'
 import stylesheet from './panel.css'
 
@@ -491,14 +492,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const rowsById = new Map(prefs.rows.map(row => [row.id, row]))
     const baseRows = activeGroup.ids.map(id => rowsById.get(id)).filter(Boolean)
     const position = new Map(activeGroup.ids.map((id, index) => [id, index]))
-    const rows = [...baseRows].sort((a, b) => {
-      const pinned = Number(b.id === prefs.pinned) - Number(a.id === prefs.pinned)
-      if (pinned || sort === 'manual') return pinned
-      const aPct = cached[a.id]?.changePct
-      const bPct = cached[b.id]?.changePct
-      if (aPct == null || bPct == null) return Number(aPct == null) - Number(bPct == null)
-      return sort === 'rise' ? bPct - aPct : aPct - bPct
-    })
+    const rows = sortRows(baseRows, { sort, cached, pinned: prefs.pinned })
     const groupName = group => group?.name || t('group.default')
     const breadth = summarizeQuotes(rows, cached)
     const selectedRow = rows.find(row => row.id === selected) ?? null
@@ -752,15 +746,22 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               : h('p', { className: 'sw-message' }, t('search.recentEmpty')))),
           rows.length > 0 && h('div', { className: 'sw-columns' },
             h('button', {
-              type: 'button', className: 'sw-col', 'data-active': sort === 'manual' || undefined,
-              title: t('sort.manual'), onClick: () => setSort('manual'),
-            }, t('columns.name'), sort === 'manual' ? h('span', { className: 'sw-col-caret' }, '↕') : null),
+              type: 'button', className: 'sw-col',
+              'data-active': sort === 'name' || sort === 'nameDesc' || undefined,
+              title: sort === 'name' ? t('sort.byNameDesc') : sort === 'nameDesc' ? t('sort.restore') : t('sort.byName'),
+              onClick: () => setSort(sort === 'name' ? 'nameDesc' : sort === 'nameDesc' ? 'manual' : 'name'),
+            }, t('columns.name'),
+              sort === 'name' ? h('span', { className: 'sw-col-caret' }, '↑')
+                : sort === 'nameDesc' ? h('span', { className: 'sw-col-caret' }, '↓') : null),
             h('span', null, t('columns.price')),
             h('button', {
-              type: 'button', className: 'sw-col sw-col-end', 'data-active': sort !== 'manual' || undefined,
-              title: sort === 'fall' ? t('sort.fall') : t('sort.rise'),
-              onClick: () => setSort(sort === 'rise' ? 'fall' : 'rise'),
-            }, t('columns.change'), sort !== 'manual' ? h('span', { className: 'sw-col-caret' }, sort === 'rise' ? '▾' : '▴') : null)),
+              type: 'button', className: 'sw-col sw-col-end',
+              'data-active': sort === 'rise' || sort === 'fall' || undefined,
+              title: sort === 'rise' ? t('sort.byFall') : sort === 'fall' ? t('sort.restore') : t('sort.byRise'),
+              onClick: () => setSort(sort === 'rise' ? 'fall' : sort === 'fall' ? 'manual' : 'rise'),
+            }, t('columns.change'),
+              sort === 'rise' ? h('span', { className: 'sw-col-caret' }, '▾')
+                : sort === 'fall' ? h('span', { className: 'sw-col-caret' }, '▴') : null)),
           h('div', {
             className: 'sw-list-wrap', ref: listRef,
             onScroll: () => {
