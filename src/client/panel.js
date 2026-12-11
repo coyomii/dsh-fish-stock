@@ -66,7 +66,7 @@ export function useFlash(value) {
 }
 
 /** Context menu shared by a row's right-click and the detail's more button. */
-function Menu({ x, y, items, onClose }) {
+function Menu({ x, y, items, onClose, anchor }) {
   const root = React.useRef(null)
   const [point, setPoint] = React.useState({ left: x, top: y })
   React.useLayoutEffect(() => {
@@ -80,7 +80,11 @@ function Menu({ x, y, items, onClose }) {
     node.querySelector('[role="menuitem"]:not([disabled])')?.focus({ preventScroll: true })
   }, [x, y])
   React.useEffect(() => {
-    const outside = event => { if (!root.current?.contains(event.target)) onClose('outside') }
+    const outside = event => {
+      if (root.current?.contains(event.target)) return
+      if (anchor?.contains(event.target)) return
+      onClose('outside')
+    }
     const keys = event => {
       if (event.key === 'Escape') {
         event.stopPropagation()
@@ -102,7 +106,7 @@ function Menu({ x, y, items, onClose }) {
       document.removeEventListener('keydown', keys, true)
       window.removeEventListener('resize', dismiss)
     }
-  }, [onClose])
+  }, [onClose, anchor])
   return createPortal(h('div', {
     className: 'sw-menu', role: 'menu', ref: root,
     style: { left: point.left + 'px', top: point.top + 'px' },
@@ -119,6 +123,84 @@ function Menu({ x, y, items, onClose }) {
  * Actions shared by a row's context menu and the sheet's more menu: pin the row,
  * reorder the list, reorder the pinned ticker (only when pinned) and remove.
  */
+/**
+ * Sort picker: one row per dimension, with ↓/↑ arrows that pick the direction
+ * directly. `anchor` is the trigger button, so clicking it again closes the
+ * menu instead of the outside handler swallowing the pointerdown and the click
+ * reopening it.
+ */
+function SortMenu({ x, y, anchor, sort, onSelect, onSave, onClose }) {
+  const root = React.useRef(null)
+  const [point, setPoint] = React.useState({ left: x, top: y })
+  React.useLayoutEffect(() => {
+    const node = root.current
+    if (!node) return
+    const box = node.getBoundingClientRect()
+    setPoint({
+      left: Math.max(6, Math.min(x, window.innerWidth - box.width - 6)),
+      top: Math.max(6, Math.min(y, window.innerHeight - box.height - 6)),
+    })
+    node.querySelector('[role="menuitem"]:not([disabled])')?.focus({ preventScroll: true })
+  }, [x, y])
+  React.useEffect(() => {
+    const outside = event => {
+      if (root.current?.contains(event.target)) return
+      if (anchor?.contains(event.target)) return
+      onClose('outside')
+    }
+    const keys = event => {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      onClose('escape')
+    }
+    const dismiss = () => onClose('outside')
+    document.addEventListener('pointerdown', outside, true)
+    document.addEventListener('keydown', keys, true)
+    window.addEventListener('resize', dismiss)
+    return () => {
+      document.removeEventListener('pointerdown', outside, true)
+      document.removeEventListener('keydown', keys, true)
+      window.removeEventListener('resize', dismiss)
+    }
+  }, [onClose, anchor])
+  const dimensions = [
+    { key: 'manual', label: t('sort.manual'), mode: 'manual', directions: null },
+    { key: 'added', label: t('sort.addedShort'), mode: 'added', directions: { desc: 'added', asc: 'addedAsc' } },
+    { key: 'name', label: t('sort.nameShort'), mode: 'name', directions: { desc: 'nameDesc', asc: 'name' } },
+    { key: 'change', label: t('sort.changeShort'), mode: 'rise', directions: { desc: 'rise', asc: 'fall' } },
+  ]
+  const isActive = dimension => dimension.directions
+    ? Object.values(dimension.directions).includes(sort)
+    : sort === 'manual'
+  return createPortal(h('div', {
+    className: 'sw-menu sw-sort-menu', role: 'menu', ref: root,
+    style: { left: point.left + 'px', top: point.top + 'px' },
+  },
+  dimensions.map(dimension => h('div', {
+    key: dimension.key, className: 'sw-sort-row',
+    'data-active': isActive(dimension) || undefined,
+  },
+  h('button', {
+    type: 'button', role: 'menuitem', className: 'sw-sort-label',
+    onClick: () => { onSelect(dimension.mode); onClose('action') },
+  }, (isActive(dimension) ? '✓ ' : '') + dimension.label),
+  dimension.directions && h('button', {
+    type: 'button', className: 'sw-sort-dir', 'aria-label': t('sort.descToggle'),
+    'data-on': sort === dimension.directions.desc || undefined,
+    onClick: () => { onSelect(dimension.directions.desc); onClose('action') },
+  }, '↓'),
+  dimension.directions && h('button', {
+    type: 'button', className: 'sw-sort-dir', 'aria-label': t('sort.ascToggle'),
+    'data-on': sort === dimension.directions.asc || undefined,
+    onClick: () => { onSelect(dimension.directions.asc); onClose('action') },
+  }, '↑'))),
+  h('div', { className: 'sw-menu-sep', role: 'separator' }),
+  h('button', {
+    type: 'button', role: 'menuitem', className: 'sw-menu-item',
+    disabled: sort === 'manual' || undefined,
+    onClick: () => { onSave(); onClose('action') },
+  }, t('sort.save'))), document.body)
+}
 function rowActions({ row, pinned, position, length, tickerIndex, tickerLength, onTicker, groupCount, memberships, store, onRemove, onRemoveAll, onMoveTo }) {
   const actions = [
     {
@@ -254,7 +336,7 @@ function Detail({
         h('div', { className: 'sw-more-wrap' },
           h('button', {
             type: 'button', className: 'sw-more', ref: more, 'aria-haspopup': 'menu', 'aria-expanded': Boolean(menuAt),
-            title: t('action.more'), 'aria-label': t('action.more'), onClick: openMenu,
+            title: t('action.more'), 'aria-label': t('action.more'), onClick: () => { if (menuAt) closeMenu('escape'); else openMenu() },
           }, '⋯')),
         h('button', {
           type: 'button', className: 'sw-close',
@@ -279,7 +361,7 @@ function Detail({
       h('p', { title: t('row.timeTitle', { time: fullTime(quote?.fetchedAt) }) },
         t('row.fetched', { time: quoteTimeLabel(quote?.fetchedAt) }))),
     menuAt && h(Menu, {
-      x: menuAt.x, y: menuAt.y,
+      x: menuAt.x, y: menuAt.y, anchor: more.current,
       items: rowActions({
         row, pinned, position, length, tickerIndex, tickerLength, onTicker, groupCount, memberships, store,
         onRemove: () => onRequestRemove('group'),
@@ -494,7 +576,6 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const rowsById = new Map(prefs.rows.map(row => [row.id, row]))
     const baseRows = activeGroup.ids.map(id => rowsById.get(id)).filter(Boolean)
     const position = new Map(activeGroup.ids.map((id, index) => [id, index]))
-    const descending = sort === 'added' || sort === 'nameDesc' || sort === 'rise'
     const rowIndex = new Map(prefs.rows.map((row, position) => [row.id, position]))
     const rows = sortRows(baseRows, { sort, cached, pinned: prefs.pinned, order: rowIndex })
     const groupName = group => group?.name || t('group.default')
@@ -595,12 +676,9 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       store.setGroupOrder(rows.map(row => row.id))
       setSort('manual')
     }, [rows, store])
-    const toggleDirection = React.useCallback(() => {
-      setSort(current => ({ added: 'addedAsc', addedAsc: 'added', name: 'nameDesc', nameDesc: 'name', rise: 'fall', fall: 'rise' }[current] ?? current))
-    }, [])
     const openSortMenu = React.useCallback(element => {
       const box = element?.getBoundingClientRect?.()
-      setSortMenu(box ? { x: Math.max(6, box.right - 186), y: box.bottom + 4 } : { x: 120, y: 70 })
+      setSortMenu(box ? { x: Math.max(6, box.right - 170), y: box.bottom + 4, anchor: element } : { x: 120, y: 70, anchor: null })
     }, [])
 
     const updateStripEdges = React.useCallback(() => {
@@ -631,6 +709,10 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     }, [])
 
     const openRowMenuAt = React.useCallback((row, element) => {
+      if (rowMenu?.rowId === row.id) {
+        setRowMenu(null)
+        return
+      }
       const box = element?.getBoundingClientRect?.()
       setRowMenu({
         rowId: row.id,
@@ -638,7 +720,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
         y: box ? box.bottom + 4 : 160,
         trigger: element ?? null,
       })
-    }, [])
+    }, [rowMenu])
 
     const closeRowMenu = React.useCallback(reason => {
       const trigger = rowMenu?.trigger
@@ -676,7 +758,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             : h('div', { className: 'sw-toolbar' },
               h(IconButton, { name: 'search', label: t('action.search'), onClick: () => { setShowSettings(false); setSearching(true) } }),
               h('div', { className: 'sw-spacer' }),
-              h(IconButton, { name: 'sort', label: t('sort.label'), active: sort !== 'manual', 'aria-expanded': Boolean(sortMenu), onClick: event => openSortMenu(event.currentTarget) }),
+              h(IconButton, { name: 'sort', label: t('sort.label'), active: sort !== 'manual', 'aria-expanded': Boolean(sortMenu), onClick: event => { if (sortMenu) setSortMenu(null); else openSortMenu(event.currentTarget) } }),
               h(IconButton, { name: 'refresh', label: t('action.refresh'), disabled: loading || !rows.length, onClick: () => void refresh() }),
               h(IconButton, { name: 'settings', label: t('action.settings'), active: showSettings, 'aria-expanded': showSettings, onClick: () => { setSearching(false); setShowSettings(!showSettings) } })),
           h('div', { className: 'sw-group-wrap' },
@@ -832,7 +914,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             const row = rows.find(item => item.id === rowMenu.rowId)
             if (!row) return null
             return h(Menu, {
-              x: rowMenu.x, y: rowMenu.y,
+              x: rowMenu.x, y: rowMenu.y, anchor: rowMenu.trigger,
               items: rowActions({
                 row, pinned: row.id === prefs.pinned,
                 position: position.get(row.id), length: activeGroup.ids.length,
@@ -864,33 +946,12 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               onClose: () => setGroupMenu(null),
             })
           })(),
-          sortMenu && (() => {
-            const dimensions = [
-              { key: 'manual', label: t('sort.manual'), modes: ['manual'], mode: 'manual' },
-              { key: 'added', label: t('sort.addedShort'), modes: ['added', 'addedAsc'], mode: 'added' },
-              { key: 'name', label: t('sort.nameShort'), modes: ['name', 'nameDesc'], mode: 'name' },
-              { key: 'change', label: t('sort.changeShort'), modes: ['rise', 'fall'], mode: 'rise' },
-            ]
-            const items = dimensions.map(dimension => ({
-              key: dimension.key,
-              label: (dimension.modes.includes(sort) ? '✓ ' : '') + dimension.label,
-              onSelect: () => setSort(dimension.mode),
-            }))
-            items.push({ key: 'sep', separator: true })
-            items.push({
-              key: 'desc', label: (descending ? '✓ ' : '') + t('sort.descToggle'),
-              disabled: sort === 'manual', onSelect: toggleDirection,
-            })
-            items.push({
-              key: 'save', label: t('sort.save'),
-              disabled: sort === 'manual', onSelect: saveCustomOrder,
-            })
-            return h(Menu, {
-              x: sortMenu.x, y: sortMenu.y,
-              items,
-              onClose: () => setSortMenu(null),
-            })
-          })(),          moveMenu && (() => {
+          sortMenu && h(SortMenu, {
+            x: sortMenu.x, y: sortMenu.y, anchor: sortMenu.anchor ?? null, sort,
+            onSelect: value => setSort(value),
+            onSave: saveCustomOrder,
+            onClose: () => setSortMenu(null),
+          }),          moveMenu && (() => {
             const stockId = moveMenu.stockId
             if (!rowsById.has(stockId)) return null
             const current = groups.find(group => group.ids.includes(stockId))
