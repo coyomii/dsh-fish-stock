@@ -689,17 +689,24 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               type: 'button', className: 'sw-group-add',
               title: t('group.new'), 'aria-label': t('group.new'), onClick: () => startCreate(),
             }, icon('plus'))),
-          h('div', {
-            className: 'sw-breadth', role: 'img',
-            'aria-label': t('summary.label', breadth), title: t('summary.label', breadth),
-          },
-            breadth.up + breadth.down + breadth.flat === 0
-              ? h('span', { 'data-side': 'empty', style: { flexGrow: 1 } })
-              : [
-                breadth.up > 0 && h('span', { key: 'up', 'data-side': 'up', style: { flexGrow: breadth.up } }),
-                breadth.down > 0 && h('span', { key: 'down', 'data-side': 'down', style: { flexGrow: breadth.down } }),
-                breadth.flat > 0 && h('span', { key: 'flat', 'data-side': 'flat', style: { flexGrow: breadth.flat } }),
-              ].filter(Boolean)),
+          h('div', { className: 'sw-breadth-row' },
+            h('span', { className: 'sw-breadth-counts', 'aria-live': 'polite' },
+              h('span', { 'data-side': 'up' }, t('summary.up', { count: breadth.up })),
+              ' · ',
+              h('span', { 'data-side': 'down' }, t('summary.down', { count: breadth.down })),
+              breadth.flat > 0 ? ' · ' : null,
+              breadth.flat > 0 ? h('span', { 'data-side': 'flat' }, t('summary.flat', { count: breadth.flat })) : null),
+            h('div', {
+              className: 'sw-breadth', role: 'img',
+              'aria-label': t('summary.label', breadth), title: t('summary.label', breadth),
+            },
+              breadth.up + breadth.down + breadth.flat === 0
+                ? h('span', { 'data-side': 'empty', style: { flexGrow: 1 } })
+                : [
+                  breadth.up > 0 && h('span', { key: 'up', 'data-side': 'up', style: { flexGrow: breadth.up } }),
+                  breadth.down > 0 && h('span', { key: 'down', 'data-side': 'down', style: { flexGrow: breadth.down } }),
+                  breadth.flat > 0 && h('span', { key: 'flat', 'data-side': 'flat', style: { flexGrow: breadth.flat } }),
+                ].filter(Boolean))),
           groupDraft && h('div', { className: 'sw-group-edit-row' },
             groupInput(),
             h('button', { type: 'button', className: 'sw-group-ok', onClick: () => commitGroupDraft() }, t('action.confirm')),
@@ -781,7 +788,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                   key: row.id, className: 'sw-pick', type: 'button', onClick: () => add(row),
                 }, h('span', null, row.name), icon('plus')))))),
           h('div', { className: 'sw-foot', role: 'status', 'data-tone': footerTone },
-            h('span', null, t('foot.breadth', { count: rows.length, up: breadth.up, down: breadth.down })),
+            h('span', null, t('foot.count', { count: rows.length })),
             h('span', { title: failure?.detail || error || undefined },
               loading ? t('foot.loading')
                 : issue ? sourceName(issue.provider) + ' · ' + reasonText(issue.code)

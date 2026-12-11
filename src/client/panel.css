@@ -112,9 +112,18 @@
 .sw-icon-button:not(:disabled):hover, .sw-icon-button[data-on] { background: var(--sw-paper); color: var(--sw-accent); }
 
 /* Breadth: a 3px proportional bar under the toolbar, counts live in the footer. */
+.sw-breadth-row { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 14px 6px; }
+.sw-breadth-counts {
+  flex: none; display: inline-flex; gap: 2px;
+  font-size: 10.5px; color: var(--sw-muted); white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.sw-breadth-counts [data-side="up"] { color: var(--sw-up); }
+.sw-breadth-counts [data-side="down"] { color: var(--sw-down); }
+.sw-breadth-counts [data-side="flat"] { color: var(--sw-muted); }
 .sw-breadth {
-  flex: none; display: flex; gap: 2px; height: 3px;
-  margin: 0 14px 6px; border-radius: 2px; overflow: hidden;
+  flex: 1 1 auto; min-width: 0; display: flex; gap: 2px; height: 3px;
+  border-radius: 2px; overflow: hidden;
   background: color-mix(in srgb, currentColor 7%, transparent);
 }
 .sw-breadth > span { display: block; min-width: 2px; }
