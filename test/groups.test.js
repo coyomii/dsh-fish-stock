@@ -169,3 +169,13 @@ test('import adds symbols to the active group', () => {
   assert.deepEqual(store.get().prefs.groups.find(group => group.id === tech.id).ids, ['SH.600519', 'HK.00700'])
   assert.deepEqual(store.get().prefs.groups[0].ids, [])
 })
+test('saving a custom order rewrites the active group', () => {
+  const store = createStore(memoryStorage())
+  store.add(item)
+  store.add(hk)
+  store.add(third)
+  assert.equal(store.setGroupOrder([third.id, item.id, hk.id]), true)
+  assert.deepEqual(store.get().prefs.groups[0].ids, [third.id, item.id, hk.id])
+  store.setGroupOrder(['SH.999999'])
+  assert.deepEqual(store.get().prefs.groups[0].ids, [third.id, item.id, hk.id])
+})

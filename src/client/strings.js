@@ -90,7 +90,7 @@ const zh = {
   'error.groupLimit': '分组最多 {count} 个',
 
   'sort.label': '排序',
-  'sort.manual': '自选顺序',
+  'sort.manual': '自定义排序',
   'sort.byName': '按名称升序',
   'sort.addedShort': '添加时间',
   'sort.nameShort': '名称',
@@ -100,6 +100,8 @@ const zh = {
   'sort.byFall': '按跌幅排序',
   'sort.restore': '恢复自选顺序',
   'sort.flip': '切换正序 / 倒序',
+  'sort.descToggle': '倒序',
+  'sort.save': '保存为自定义排序',
   'sort.rise': '涨幅优先',
   'sort.fall': '跌幅优先',
 
@@ -274,7 +276,7 @@ const en = {
   'error.groupLimit': 'At most {count} groups',
 
   'sort.label': 'Sort',
-  'sort.manual': 'List order',
+  'sort.manual': 'Custom order',
   'sort.byName': 'Sort by name',
   'sort.addedShort': 'Added',
   'sort.nameShort': 'Name',
@@ -284,6 +286,8 @@ const en = {
   'sort.byFall': 'Losers first',
   'sort.restore': 'Back to list order',
   'sort.flip': 'Toggle ascending / descending',
+  'sort.descToggle': 'Descending',
+  'sort.save': 'Save as custom order',
   'sort.rise': 'Gainers first',
   'sort.fall': 'Losers first',
 

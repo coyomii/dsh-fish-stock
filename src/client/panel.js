@@ -591,6 +591,10 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       wrap.scrollTop = scrollByGroup.current.get(activeGroup.id) ?? 0
     }, [activeGroup.id])
 
+    const saveCustomOrder = React.useCallback(() => {
+      store.setGroupOrder(rows.map(row => row.id))
+      setSort('manual')
+    }, [rows, store])
     const toggleDirection = React.useCallback(() => {
       setSort(current => ({ added: 'addedAsc', addedAsc: 'added', name: 'nameDesc', nameDesc: 'name', rise: 'fall', fall: 'rise' }[current] ?? current))
     }, [])
@@ -673,7 +677,6 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               h(IconButton, { name: 'search', label: t('action.search'), onClick: () => { setShowSettings(false); setSearching(true) } }),
               h('div', { className: 'sw-spacer' }),
               h(IconButton, { name: 'sort', label: t('sort.label'), active: sort !== 'manual', 'aria-expanded': Boolean(sortMenu), onClick: event => openSortMenu(event.currentTarget) }),
-              h(IconButton, { name: descending ? 'down' : 'up', label: t('sort.flip'), disabled: sort === 'manual', onClick: toggleDirection }),
               h(IconButton, { name: 'refresh', label: t('action.refresh'), disabled: loading || !rows.length, onClick: () => void refresh() }),
               h(IconButton, { name: 'settings', label: t('action.settings'), active: showSettings, 'aria-expanded': showSettings, onClick: () => { setSearching(false); setShowSettings(!showSettings) } })),
           h('div', { className: 'sw-group-wrap' },
@@ -868,13 +871,23 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               { key: 'name', label: t('sort.nameShort'), modes: ['name', 'nameDesc'], mode: 'name' },
               { key: 'change', label: t('sort.changeShort'), modes: ['rise', 'fall'], mode: 'rise' },
             ]
+            const items = dimensions.map(dimension => ({
+              key: dimension.key,
+              label: (dimension.modes.includes(sort) ? '✓ ' : '') + dimension.label,
+              onSelect: () => setSort(dimension.mode),
+            }))
+            items.push({ key: 'sep', separator: true })
+            items.push({
+              key: 'desc', label: (descending ? '✓ ' : '') + t('sort.descToggle'),
+              disabled: sort === 'manual', onSelect: toggleDirection,
+            })
+            items.push({
+              key: 'save', label: t('sort.save'),
+              disabled: sort === 'manual', onSelect: saveCustomOrder,
+            })
             return h(Menu, {
               x: sortMenu.x, y: sortMenu.y,
-              items: dimensions.map(dimension => ({
-                key: dimension.key,
-                label: (dimension.modes.includes(sort) ? '✓ ' : '') + dimension.label,
-                onSelect: () => setSort(dimension.mode),
-              })),
+              items,
               onClose: () => setSortMenu(null),
             })
           })(),          moveMenu && (() => {

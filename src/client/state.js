@@ -249,7 +249,20 @@ export function createStore(storage) {
         activeGroup: prefs.activeGroup === id ? DEFAULT_GROUP : prefs.activeGroup,
       })
     },
-    moveGroup(id, offset) {
+    setGroupOrder(ids) {
+      const { prefs } = state
+      const group = prefs.groups.find(entry => entry.id === prefs.activeGroup)
+      if (!group || !Array.isArray(ids)) return false
+      const seen = new Set()
+      const next = []
+      for (const id of ids) {
+        if (!group.ids.includes(id) || seen.has(id)) continue
+        seen.add(id)
+        next.push(id)
+      }
+      for (const id of group.ids) if (!seen.has(id)) next.push(id)
+      return save({ ...prefs, groups: prefs.groups.map(entry => entry.id === group.id ? { ...entry, ids: next } : entry) })
+    },    moveGroup(id, offset) {
       const { prefs } = state
       const groups = [...prefs.groups]
       const index = groups.findIndex(group => group.id === id)
