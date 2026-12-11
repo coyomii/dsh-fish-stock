@@ -87,11 +87,11 @@
   border: 1px solid var(--sw-line); background: transparent; color: var(--sw-muted);
 }
 .sw-group-add svg { width: 13px; height: 13px; }
-.sw-group-ok {
+.sw-panel button.sw-group-ok {
   flex: none; height: 28px; padding: 0 12px; border: 0; border-radius: 7px;
-  background: var(--sw-accent); color: #fff; font-size: 12px; cursor: pointer;
+  background: var(--sw-accent); color: #fff; font-size: 12px; font-weight: 600; cursor: pointer;
 }
-.sw-group-ok:hover { filter: brightness(1.06); }
+.sw-panel button.sw-group-ok:hover { filter: brightness(1.08); }
 .sw-group-add:hover { color: var(--sw-fg); background: var(--sw-paper); }
 .sw-col {
   display: inline-flex; align-items: center; gap: 2px; min-width: 0;
