@@ -494,6 +494,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const rowsById = new Map(prefs.rows.map(row => [row.id, row]))
     const baseRows = activeGroup.ids.map(id => rowsById.get(id)).filter(Boolean)
     const position = new Map(activeGroup.ids.map((id, index) => [id, index]))
+    const descending = sort === 'added' || sort === 'nameDesc' || sort === 'rise'
     const rowIndex = new Map(prefs.rows.map((row, position) => [row.id, position]))
     const rows = sortRows(baseRows, { sort, cached, pinned: prefs.pinned, order: rowIndex })
     const groupName = group => group?.name || t('group.default')
@@ -590,6 +591,9 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       wrap.scrollTop = scrollByGroup.current.get(activeGroup.id) ?? 0
     }, [activeGroup.id])
 
+    const toggleDirection = React.useCallback(() => {
+      setSort(current => ({ added: 'addedAsc', addedAsc: 'added', name: 'nameDesc', nameDesc: 'name', rise: 'fall', fall: 'rise' }[current] ?? current))
+    }, [])
     const openSortMenu = React.useCallback(element => {
       const box = element?.getBoundingClientRect?.()
       setSortMenu(box ? { x: Math.max(6, box.right - 186), y: box.bottom + 4 } : { x: 120, y: 70 })
@@ -669,6 +673,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               h(IconButton, { name: 'search', label: t('action.search'), onClick: () => { setShowSettings(false); setSearching(true) } }),
               h('div', { className: 'sw-spacer' }),
               h(IconButton, { name: 'sort', label: t('sort.label'), active: sort !== 'manual', 'aria-expanded': Boolean(sortMenu), onClick: event => openSortMenu(event.currentTarget) }),
+              h(IconButton, { name: descending ? 'down' : 'up', label: t('sort.flip'), disabled: sort === 'manual', onClick: toggleDirection }),
               h(IconButton, { name: 'refresh', label: t('action.refresh'), disabled: loading || !rows.length, onClick: () => void refresh() }),
               h(IconButton, { name: 'settings', label: t('action.settings'), active: showSettings, 'aria-expanded': showSettings, onClick: () => { setSearching(false); setShowSettings(!showSettings) } })),
           h('div', { className: 'sw-group-wrap' },
@@ -757,8 +762,8 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             h('button', {
               type: 'button', className: 'sw-col',
               'data-active': sort === 'name' || sort === 'nameDesc' || undefined,
-              title: sort === 'name' ? t('sort.byNameDesc') : sort === 'nameDesc' ? t('sort.restore') : t('sort.byName'),
-              onClick: () => setSort(sort === 'name' ? 'nameDesc' : sort === 'nameDesc' ? 'manual' : 'name'),
+              title: sort === 'name' ? t('sort.byNameDesc') : t('sort.byName'),
+              onClick: () => setSort(sort === 'name' ? 'nameDesc' : 'name'),
             }, t('columns.name'),
               sort === 'name' ? h('span', { className: 'sw-col-caret' }, '↑')
                 : sort === 'nameDesc' ? h('span', { className: 'sw-col-caret' }, '↓') : null),
@@ -766,8 +771,8 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             h('button', {
               type: 'button', className: 'sw-col sw-col-end',
               'data-active': sort === 'rise' || sort === 'fall' || undefined,
-              title: sort === 'rise' ? t('sort.byFall') : sort === 'fall' ? t('sort.restore') : t('sort.byRise'),
-              onClick: () => setSort(sort === 'rise' ? 'fall' : sort === 'fall' ? 'manual' : 'rise'),
+              title: sort === 'rise' ? t('sort.byFall') : t('sort.byRise'),
+              onClick: () => setSort(sort === 'rise' ? 'fall' : 'rise'),
             }, t('columns.change'),
               sort === 'rise' ? h('span', { className: 'sw-col-caret' }, '▾')
                 : sort === 'fall' ? h('span', { className: 'sw-col-caret' }, '▴') : null)),
@@ -857,23 +862,19 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             })
           })(),
           sortMenu && (() => {
-            const arrow = { added: ' ↓', addedAsc: ' ↑', name: ' ↑', nameDesc: ' ↓', rise: ' ↓', fall: ' ↑' }
             const dimensions = [
-              { key: 'manual', label: t('sort.manual'), modes: ['manual'], next: 'manual' },
-              { key: 'added', label: t('sort.addedShort'), modes: ['added', 'addedAsc'], next: sort === 'added' ? 'addedAsc' : 'added' },
-              { key: 'name', label: t('sort.nameShort'), modes: ['name', 'nameDesc'], next: sort === 'name' ? 'nameDesc' : 'name' },
-              { key: 'change', label: t('sort.changeShort'), modes: ['rise', 'fall'], next: sort === 'rise' ? 'fall' : 'rise' },
+              { key: 'manual', label: t('sort.manual'), modes: ['manual'], mode: 'manual' },
+              { key: 'added', label: t('sort.addedShort'), modes: ['added', 'addedAsc'], mode: 'added' },
+              { key: 'name', label: t('sort.nameShort'), modes: ['name', 'nameDesc'], mode: 'name' },
+              { key: 'change', label: t('sort.changeShort'), modes: ['rise', 'fall'], mode: 'rise' },
             ]
             return h(Menu, {
               x: sortMenu.x, y: sortMenu.y,
-              items: dimensions.map(dimension => {
-                const active = dimension.modes.includes(sort)
-                return {
-                  key: dimension.key,
-                  label: (active ? '✓ ' : '') + dimension.label + (active && arrow[sort] ? arrow[sort] : ''),
-                  onSelect: () => setSort(dimension.next),
-                }
-              }),
+              items: dimensions.map(dimension => ({
+                key: dimension.key,
+                label: (dimension.modes.includes(sort) ? '✓ ' : '') + dimension.label,
+                onSelect: () => setSort(dimension.mode),
+              })),
               onClose: () => setSortMenu(null),
             })
           })(),          moveMenu && (() => {

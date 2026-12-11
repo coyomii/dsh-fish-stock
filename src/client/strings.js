@@ -99,6 +99,7 @@ const zh = {
   'sort.byRise': '按涨幅排序',
   'sort.byFall': '按跌幅排序',
   'sort.restore': '恢复自选顺序',
+  'sort.flip': '切换正序 / 倒序',
   'sort.rise': '涨幅优先',
   'sort.fall': '跌幅优先',
 
@@ -282,6 +283,7 @@ const en = {
   'sort.byRise': 'Gainers first',
   'sort.byFall': 'Losers first',
   'sort.restore': 'Back to list order',
+  'sort.flip': 'Toggle ascending / descending',
   'sort.rise': 'Gainers first',
   'sort.fall': 'Losers first',
 
