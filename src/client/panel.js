@@ -18,6 +18,8 @@ const icons = {
   search: 'M15.5 15.5l3 3M16 9a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
   close: 'm5 5 10 10M15 5 5 15',
   check: 'm4 10 4 4 8-8',
+  up: 'M10 16V4M10 4l4 4M10 4 6 8',
+  down: 'M10 4v12M10 16l4-4M10 16l-4 4',
 }
 
 export function icon(name) {
@@ -73,11 +75,11 @@ function Menu({ x, y, items, onClose }) {
     node.querySelector('[role="menuitem"]:not([disabled])')?.focus({ preventScroll: true })
   }, [x, y])
   React.useEffect(() => {
-    const outside = event => { if (!root.current?.contains(event.target)) onClose(false) }
+    const outside = event => { if (!root.current?.contains(event.target)) onClose('outside') }
     const keys = event => {
       if (event.key === 'Escape') {
         event.stopPropagation()
-        onClose(true)
+        onClose('escape')
         return
       }
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
@@ -86,7 +88,7 @@ function Menu({ x, y, items, onClose }) {
       const index = nodes.indexOf(document.activeElement)
       nodes[(index + (event.key === 'ArrowDown' ? 1 : -1) + nodes.length) % nodes.length]?.focus({ preventScroll: true })
     }
-    const dismiss = () => onClose(false)
+    const dismiss = () => onClose('outside')
     document.addEventListener('pointerdown', outside, true)
     document.addEventListener('keydown', keys, true)
     window.addEventListener('resize', dismiss)
@@ -104,7 +106,7 @@ function Menu({ x, y, items, onClose }) {
     : h('button', {
       key: item.key ?? index, type: 'button', role: 'menuitem', className: 'sw-menu-item',
       disabled: item.disabled || undefined, 'data-danger': item.danger || undefined,
-      onClick: () => { item.onSelect(); onClose(false) },
+      onClick: () => { item.onSelect(); onClose('action') },
     }, item.label))), document.body)
 }
 
@@ -134,7 +136,7 @@ function rowActions({ row, pinned, position, length, tickerIndex, tickerLength, 
   return actions
 }
 
-const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, detailId, onSelect, onContext, onMore, localeVersion }) {
+const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, detailId, menuOpen, onSelect, onContext, onMore, localeVersion }) {
   const flash = useFlash(quote?.last)
   const now = Date.now()
   const currentSession = quote ? sameSession(quote.quoteAt, now) : false
@@ -162,13 +164,14 @@ const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, de
     h('span', { className: 'sw-move-pct' }, pctText),
     h('span', { className: 'sw-move-amount' }, amountText))),
   h('button', {
-    type: 'button', className: 'sw-row-actions', 'aria-haspopup': 'menu',
+    type: 'button', className: 'sw-row-actions', 'aria-haspopup': 'menu', 'aria-expanded': menuOpen || undefined,
     title: t('action.more'), 'aria-label': t('action.more'),
     onClick: event => { event.stopPropagation(); onMore(row, event.currentTarget) },
   }, '⋯'))
 }, (previous, next) => previous.quote === next.quote
   && previous.status === next.status
   && previous.selected === next.selected
+  && previous.menuOpen === next.menuOpen
   && previous.row === next.row
   && previous.onContext === next.onContext
   && previous.onMore === next.onMore
@@ -200,10 +203,11 @@ function Detail({
 }) {
   const [menuAt, setMenuAt] = React.useState(null)
   const more = React.useRef(null)
+  const sheet = React.useRef(null)
   const name = quote?.name || row.name || row.id
-  const closeMenu = React.useCallback(restoreFocus => {
+  const closeMenu = React.useCallback(reason => {
     setMenuAt(null)
-    if (restoreFocus) more.current?.focus({ preventScroll: true })
+    if (reason !== 'outside') more.current?.focus({ preventScroll: true })
   }, [])
   const openMenu = React.useCallback(() => {
     const box = more.current?.getBoundingClientRect()
@@ -213,6 +217,10 @@ function Detail({
   React.useEffect(() => {
     if (confirm) confirmRef.current?.querySelector('button')?.focus({ preventScroll: true })
   }, [confirm])
+  React.useEffect(() => {
+    setMenuAt(null)
+    sheet.current?.scrollTo?.({ top: 0 })
+  }, [row.id])
   const facts = [
     [t('row.prevClose'), priceText(quote?.previousClose)],
     [t('row.open'), priceText(quote?.open)],
@@ -224,7 +232,7 @@ function Detail({
     [t('row.currency'), currency(row.id)],
   ]
   return h('div', {
-    className: 'sw-detail', role: 'region', 'aria-label': name, id: 'sw-detail-' + row.id,
+    className: 'sw-detail', role: 'region', 'aria-label': name, id: 'sw-detail-' + row.id, ref: sheet,
     onKeyDown: event => { if (event.key === 'Escape') { event.stopPropagation(); onClose() } },
   },
     h('div', { className: 'sw-detail-head' },
@@ -463,7 +471,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     }
 
     const openRowMenu = React.useCallback((row, event) => {
-      setRowMenu({ rowId: row.id, x: event.clientX, y: event.clientY })
+      setRowMenu({ rowId: row.id, x: event.clientX, y: event.clientY, trigger: event.currentTarget })
     }, [])
 
     const openRowMenuAt = React.useCallback((row, element) => {
@@ -472,8 +480,19 @@ export function createPanel({ store, api, refresh, watchPanel }) {
         rowId: row.id,
         x: box ? Math.max(6, box.right - 168) : window.innerWidth - 180,
         y: box ? box.bottom + 4 : 160,
+        trigger: element ?? null,
       })
     }, [])
+
+    const closeRowMenu = React.useCallback(reason => {
+      const trigger = rowMenu?.trigger
+      setRowMenu(null)
+      if (reason !== 'outside' && trigger?.isConnected) {
+        requestAnimationFrame(() => trigger.focus({ preventScroll: true }))
+      }
+    }, [rowMenu])
+
+    React.useEffect(() => { setRowMenu(null) }, [showSettings, searching])
 
     return h('section', { className: 'sw-panel', 'data-stock-watch': '', 'data-up-color': prefs.settings.upColor, 'aria-label': t('panel.label'), ref: panelRef },
       h('style', null, stylesheet),
@@ -527,13 +546,17 @@ export function createPanel({ store, api, refresh, watchPanel }) {
           h(BreadthSummary, { breadth }),
           rows.length > 0 && h('div', { className: 'sw-columns' },
             h('span', null, t('columns.name')), h('span', null, t('columns.price')), h('span', null, t('columns.change'))),
-          h('div', { className: 'sw-list-wrap', ref: listRef },
+          h('div', {
+            className: 'sw-list-wrap', ref: listRef,
+            onScroll: () => { if (rowMenu) setRowMenu(null) },
+          },
             rows.length > 0
               ? h('ul', { className: 'sw-list', 'aria-label': t('list.label') }, rows.map(row => h(QuoteRow, {
                 key: row.id, row, quote: cached[row.id],
                 status: quoteStatus(row, cached[row.id], live[row.id], lastChecked ?? Date.now(), prefs.settings.interval),
                 selected: row.id === selected,
                 detailId: 'sw-detail-' + row.id,
+                menuOpen: rowMenu?.rowId === row.id,
                 onSelect: id => { setSelected(id); setPendingRemove(null) },
                 onContext: openRowMenu,
                 onMore: openRowMenuAt,
@@ -560,7 +583,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             onTicker: prefs.ticker.includes(selectedRow.id),
             confirm: pendingRemove === selectedRow.id,
             store, localeVersion,
-            onClose: () => setSelected(null),
+            onClose: () => { setSelected(null); setPendingRemove(null) },
             onRequestRemove: () => setPendingRemove(selectedRow.id),
             onCancelRemove: () => setPendingRemove(null),
           }),
@@ -577,7 +600,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 store,
                 onRemove: () => { setSelected(row.id); setPendingRemove(row.id) },
               }),
-              onClose: () => setRowMenu(null),
+              onClose: closeRowMenu,
             })
           })()))
   }
