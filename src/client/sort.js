@@ -36,3 +36,12 @@ export function moveItem(list, from, to) {
   next.splice(to, 0, next.splice(from, 1)[0])
   return next
 }
+/**
+ * What a click on 自定义排序 means, given the current sort mode and whether an
+ * order edit is in progress: other sorts -> apply the saved order; already
+ * showing it -> start editing; editing -> leave without saving.
+ */
+export function manualSortAction(sort, editing) {
+  if (editing) return 'cancel'
+  return sort === 'manual' ? 'edit' : 'apply'
+}

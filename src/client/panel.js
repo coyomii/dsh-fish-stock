@@ -5,7 +5,7 @@ import { displayClockSeconds, fullClock } from '../shared/time.js'
 import { DEFAULT_GROUP } from './state.js'
 import { eventCombo } from '../shared/shortcut.js'
 import { strings, t } from './strings.js'
-import { moveItem, sortRows } from './sort.js'
+import { manualSortAction, moveItem, sortRows } from './sort.js'
 import { quoteStatus, quoteTimeLabel, sameSession, shouldFlash, statusKind, statusText, summarizeQuotes } from './view.js'
 import stylesheet from './panel.css'
 
@@ -129,7 +129,7 @@ function Menu({ x, y, items, onClose, anchor }) {
  * menu instead of the outside handler swallowing the pointerdown and the click
  * reopening it.
  */
-function SortMenu({ x, y, anchor, sort, onSelect, onSave, onClose }) {
+function SortMenu({ x, y, anchor, sort, editing, onSelect, onSave, onClose }) {
   const root = React.useRef(null)
   const [point, setPoint] = React.useState({ left: x, top: y })
   React.useLayoutEffect(() => {
@@ -176,20 +176,22 @@ function SortMenu({ x, y, anchor, sort, onSelect, onSave, onClose }) {
     className: 'sw-menu sw-sort-menu', role: 'menu', ref: root,
     style: { left: point.left + 'px', top: point.top + 'px' },
   },
+  editing && h('div', { className: 'sw-sort-hint' }, t('order.editing')),
   dimensions.map(dimension => h('div', {
     key: dimension.key, className: 'sw-sort-row',
     'data-active': isActive(dimension) || undefined,
   },
   h('button', {
     type: 'button', role: 'menuitem', className: 'sw-sort-label',
+    disabled: editing && dimension.key !== 'manual' || undefined,
     onClick: () => { onSelect(dimension.mode); onClose('action') },
   }, (isActive(dimension) ? '✓ ' : '') + dimension.label),
-  dimension.directions && h('button', {
+  dimension.directions && !editing && h('button', {
     type: 'button', className: 'sw-sort-dir', 'aria-label': t('sort.descToggle'),
     'data-on': sort === dimension.directions.desc || undefined,
     onClick: () => { onSelect(dimension.directions.desc); onClose('action') },
   }, '↓'),
-  dimension.directions && h('button', {
+  dimension.directions && !editing && h('button', {
     type: 'button', className: 'sw-sort-dir', 'aria-label': t('sort.ascToggle'),
     'data-on': sort === dimension.directions.asc || undefined,
     onClick: () => { onSelect(dimension.directions.asc); onClose('action') },
@@ -197,7 +199,7 @@ function SortMenu({ x, y, anchor, sort, onSelect, onSave, onClose }) {
   h('div', { className: 'sw-menu-sep', role: 'separator' }),
   h('button', {
     type: 'button', role: 'menuitem', className: 'sw-menu-item',
-    disabled: sort === 'manual' || undefined,
+    disabled: sort === 'manual' || editing || undefined,
     onClick: () => { onSave(); onClose('action') },
   }, t('sort.save'))), document.body)
 }
@@ -750,6 +752,16 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       if (!editing) return
       cancelOrderEdit()
     }, [showSettings, searching, activeGroup.id])
+    React.useEffect(() => {
+      if (!editing) return
+      const onKey = event => {
+        if (event.key !== 'Escape') return
+        event.stopPropagation()
+        cancelOrderEdit()
+      }
+      document.addEventListener('keydown', onKey, true)
+      return () => document.removeEventListener('keydown', onKey, true)
+    }, [editing, cancelOrderEdit])
     const updateStripEdges = React.useCallback(() => {
       const node = stripRef.current
       if (!node) return
@@ -914,7 +926,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               : h('p', { className: 'sw-message' }, t('search.recentEmpty')))),
           rows.length > 0 && h('div', { className: 'sw-columns' },
             h('button', {
-              type: 'button', className: 'sw-col',
+              type: 'button', className: 'sw-col', disabled: editing || undefined,
               'data-active': sort === 'name' || sort === 'nameDesc' || undefined,
               title: sort === 'name' ? t('sort.byNameDesc') : t('sort.byName'),
               onClick: () => setSort(sort === 'name' ? 'nameDesc' : 'name'),
@@ -923,7 +935,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 : sort === 'nameDesc' ? h('span', { className: 'sw-col-caret' }, '↓') : null),
             h('span', null, t('columns.price')),
             h('button', {
-              type: 'button', className: 'sw-col sw-col-end',
+              type: 'button', className: 'sw-col sw-col-end', disabled: editing || undefined,
               'data-active': sort === 'rise' || sort === 'fall' || undefined,
               title: sort === 'rise' ? t('sort.byFall') : t('sort.byRise'),
               onClick: () => setSort(sort === 'rise' ? 'fall' : 'rise'),
@@ -1026,8 +1038,14 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             })
           })(),
           sortMenu && h(SortMenu, {
-            x: sortMenu.x, y: sortMenu.y, anchor: sortMenu.anchor ?? null, sort,
-            onSelect: value => { if (value === 'manual') beginOrderEdit(); else setSort(value) },
+            x: sortMenu.x, y: sortMenu.y, anchor: sortMenu.anchor ?? null, sort, editing,
+            onSelect: value => {
+              if (value !== 'manual') { setSort(value); return }
+              const action = manualSortAction(sort, editing)
+              if (action === 'cancel') cancelOrderEdit()
+              else if (action === 'edit') beginOrderEdit()
+              else setSort('manual')
+            },
             onSave: saveCustomOrder,
             onClose: () => setSortMenu(null),
           }),          moveMenu && (() => {

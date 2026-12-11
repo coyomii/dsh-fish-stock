@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { moveItem, sortRows } from '../src/client/sort.js'
+import { manualSortAction, moveItem, sortRows } from '../src/client/sort.js'
 
 const rows = [
   { id: 'SH.600519', name: '贵州茅台' },
@@ -58,4 +58,11 @@ test('moveItem reorders without mutating the source', () => {
   assert.deepEqual(moveItem(list, 1, 1), list)
   assert.deepEqual(moveItem(list, -1, 2), list)
   assert.deepEqual(list, ['a', 'b', 'c', 'd'])
+})
+test('clicking 自定义排序 follows the state machine', () => {
+  assert.equal(manualSortAction('rise', false), 'apply')
+  assert.equal(manualSortAction('name', false), 'apply')
+  assert.equal(manualSortAction('manual', false), 'edit')
+  assert.equal(manualSortAction('manual', true), 'cancel')
+  assert.equal(manualSortAction('rise', true), 'cancel')
 })
