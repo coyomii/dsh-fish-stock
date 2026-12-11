@@ -111,10 +111,16 @@ export function apply(ctx) {
     return () => { tickers -= 1; schedule() }
   }
 
+  /** The panel is visible exactly when its section is laid out in the DOM. */
+  function panelVisible() {
+    const node = document.querySelector('[data-stock-watch]')
+    return !!node && node.getClientRects().length > 0
+  }
+
   /** One entry point for the footer button and the keyboard shortcut. */
   function togglePanel() {
     try {
-      if (panels > 0) ctx.layout.closeRightbar()
+      if (panelVisible()) ctx.layout.closeRightbar()
       else ctx.sidebarRight.openTab(KIND)
       return true
     } catch (error) {
@@ -177,7 +183,7 @@ export function apply(ctx) {
   ctx.effect(() => ctx.slots.inject('shell.overlay', () =>
     ctx.slots.register({ name: 'shell.overlay', id: KIND }, Ticker)), 'stock-watch: conversation ticker')
   ctx.effect(() => ctx.slots.inject('sidebar.footer.action', () =>
-    ctx.slots.register({ name: 'sidebar.footer.action', id: KIND, order: 10 }, FooterAction)), 'stock-watch: footer entry')
+    ctx.slots.register({ name: 'sidebar.footer.action', id: KIND, order: 5 }, FooterAction)), 'stock-watch: footer entry')
 
   ctx.effect(() => {
     const onKey = event => {
