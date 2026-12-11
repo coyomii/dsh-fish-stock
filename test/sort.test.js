@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { sortRows } from '../src/client/sort.js'
+import { moveItem, sortRows } from '../src/client/sort.js'
 
 const rows = [
   { id: 'SH.600519', name: '贵州茅台' },
@@ -50,4 +50,12 @@ test('added sorting uses addedAt and falls back to list order', () => {
   const legacy = [{ id: 'X', name: '甲' }, { id: 'Y', name: '乙' }, { id: 'Z', name: '丙' }]
   assert.deepEqual(sortRows(legacy, { sort: 'added' }).map(row => row.id), ['Z', 'Y', 'X'])
   assert.deepEqual(sortRows(legacy, { sort: 'addedAsc' }).map(row => row.id), ['X', 'Y', 'Z'])
+})
+test('moveItem reorders without mutating the source', () => {
+  const list = ['a', 'b', 'c', 'd']
+  assert.deepEqual(moveItem(list, 0, 2), ['b', 'c', 'a', 'd'])
+  assert.deepEqual(moveItem(list, 3, 1), ['a', 'd', 'b', 'c'])
+  assert.deepEqual(moveItem(list, 1, 1), list)
+  assert.deepEqual(moveItem(list, -1, 2), list)
+  assert.deepEqual(list, ['a', 'b', 'c', 'd'])
 })

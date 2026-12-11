@@ -28,3 +28,11 @@ export function sortRows(rows, { sort = 'manual', cached = {}, pinned = null, or
     return sort === 'rise' ? bPct - aPct : aPct - bPct
   })
 }
+/** Move one item inside a list, used by the custom-order drag editor. */
+export function moveItem(list, from, to) {
+  if (!Array.isArray(list)) return list
+  const next = [...list]
+  if (from < 0 || from >= next.length || to < 0 || to >= next.length || from === to) return next
+  next.splice(to, 0, next.splice(from, 1)[0])
+  return next
+}

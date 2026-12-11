@@ -5,7 +5,7 @@ import { displayClockSeconds, fullClock } from '../shared/time.js'
 import { DEFAULT_GROUP } from './state.js'
 import { eventCombo } from '../shared/shortcut.js'
 import { strings, t } from './strings.js'
-import { sortRows } from './sort.js'
+import { moveItem, sortRows } from './sort.js'
 import { quoteStatus, quoteTimeLabel, sameSession, shouldFlash, statusKind, statusText, summarizeQuotes } from './view.js'
 import stylesheet from './panel.css'
 
@@ -234,7 +234,7 @@ function rowActions({ row, pinned, position, length, tickerIndex, tickerLength, 
   return actions
 }
 
-const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, pinned, detailId, menuOpen, onSelect, onContext, onMore, localeVersion }) {
+const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, pinned, editing, locked, dragging, detailId, menuOpen, onSelect, onContext, onMore, onDragDown, localeVersion }) {
   const flash = useFlash(quote?.last)
   const now = Date.now()
   const currentSession = quote ? sameSession(quote.quoteAt, now) : false
@@ -247,12 +247,19 @@ const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, pi
   return h('li', {
     className: 'sw-row', 'data-symbol': row.id,
     'data-selected': selected || undefined, 'data-pinned': pinned || undefined, 'data-flash': flash || undefined,
+    'data-editing': editing || undefined, 'data-locked': locked || undefined, 'data-dragging': dragging || undefined,
   },
+  editing && h('button', {
+    type: 'button', className: 'sw-drag-handle', tabIndex: -1,
+    title: t('order.editing'), 'aria-label': t('order.editing'),
+    disabled: locked || undefined,
+    onPointerDown: event => { if (!locked) onDragDown(row, event) },
+  }, '⋮⋮'),
   h('button', {
     type: 'button', className: 'sw-quote', 'aria-current': selected || undefined, 'aria-label': name,
     'aria-expanded': selected, 'aria-controls': selected ? detailId : undefined,
-    onClick: () => onSelect(row.id),
-    onContextMenu: event => { event.preventDefault(); event.stopPropagation(); onContext(row, event) },
+    onClick: () => { if (!editing) onSelect(row.id) },
+    onContextMenu: event => { event.preventDefault(); event.stopPropagation(); if (!editing) onContext(row, event) },
   },
   h('span', { className: 'sw-identity' },
     h('span', { className: 'sw-name', title: name }, name),
@@ -263,7 +270,7 @@ const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, pi
   h('span', { className: 'sw-move', 'data-side': direction(currentSession ? quote?.changePct : null), title: previousSession },
     h('span', { className: 'sw-move-pct' }, pctText),
     h('span', { className: 'sw-move-amount' }, amountText))),
-  h('button', {
+  !editing && h('button', {
     type: 'button', className: 'sw-row-actions', 'aria-haspopup': 'menu', 'aria-expanded': menuOpen || undefined,
     title: t('action.more'), 'aria-label': t('action.more'),
     onClick: event => { event.stopPropagation(); onMore(row, event.currentTarget) },
@@ -272,6 +279,9 @@ const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, pi
   && previous.status === next.status
   && previous.selected === next.selected
   && previous.pinned === next.pinned
+  && previous.editing === next.editing
+  && previous.locked === next.locked
+  && previous.dragging === next.dragging
   && previous.menuOpen === next.menuOpen
   && previous.row === next.row
   && previous.onContext === next.onContext
@@ -513,6 +523,10 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const [finding, setFinding] = React.useState(false)
     const [sort, setSort] = React.useState('manual')
     const [sortMenu, setSortMenu] = React.useState(null)
+    const [editing, setEditing] = React.useState(false)
+    const [draftOrder, setDraftOrder] = React.useState([])
+    const [dragId, setDragId] = React.useState(null)
+    const dragRef = React.useRef(null)
     const [stripEdges, setStripEdges] = React.useState({ left: false, right: false })
     const queryRef = React.useRef(null)
     const stripRef = React.useRef(null)
@@ -578,6 +592,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const position = new Map(activeGroup.ids.map((id, index) => [id, index]))
     const rowIndex = new Map(prefs.rows.map((row, position) => [row.id, position]))
     const rows = sortRows(baseRows, { sort, cached, pinned: prefs.pinned, order: rowIndex })
+    const displayRows = editing ? draftOrder.map(id => rowsById.get(id)).filter(Boolean) : rows
     const groupName = group => group?.name || t('group.default')
     const breadth = summarizeQuotes(rows, cached)
     const selectedRow = rows.find(row => row.id === selected) ?? null
@@ -681,6 +696,60 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       setSortMenu(box ? { x: Math.max(6, box.right - 170), y: box.bottom + 4, anchor: element } : { x: 120, y: 70, anchor: null })
     }, [])
 
+    const beginOrderEdit = React.useCallback(() => {
+      const pinnedId = prefs.pinned
+      const ids = activeGroup.ids.filter(id => id !== pinnedId)
+      setDraftOrder(pinnedId && activeGroup.ids.includes(pinnedId) ? [pinnedId, ...ids] : [...activeGroup.ids])
+      setSort('manual')
+      setEditing(true)
+    }, [activeGroup, prefs.pinned])
+
+    const cancelOrderEdit = React.useCallback(() => {
+      dragRef.current = null
+      setDragId(null)
+      setEditing(false)
+    }, [])
+
+    const saveOrderEdit = React.useCallback(() => {
+      store.setGroupOrder(draftOrder)
+      setEditing(false)
+    }, [draftOrder, store])
+
+    const startDrag = React.useCallback((row, event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      dragRef.current = { id: row.id, pointerId: event.pointerId }
+      setDragId(row.id)
+      event.currentTarget.setPointerCapture?.(event.pointerId)
+    }, [])
+
+    const moveDrag = React.useCallback(event => {
+      const drag = dragRef.current
+      const list = listRef.current
+      if (!drag || !list) return
+      const nodes = [...list.querySelectorAll('.sw-row')]
+      const target = nodes.findIndex(node => {
+        const rect = node.getBoundingClientRect()
+        return event.clientY < rect.top + rect.height / 2
+      })
+      const index = target === -1 ? nodes.length - 1 : target
+      setDraftOrder(current => {
+        const from = current.indexOf(drag.id)
+        const floor = prefs.pinned && current[0] === prefs.pinned ? 1 : 0
+        const to = Math.max(floor, Math.min(index, current.length - 1))
+        return from === -1 || from === to ? current : moveItem(current, from, to)
+      })
+    }, [prefs.pinned])
+
+    const endDrag = React.useCallback(() => {
+      dragRef.current = null
+      setDragId(null)
+    }, [])
+
+    React.useEffect(() => {
+      if (!editing) return
+      cancelOrderEdit()
+    }, [showSettings, searching, activeGroup.id])
     const updateStripEdges = React.useCallback(() => {
       const node = stripRef.current
       if (!node) return
@@ -863,17 +932,21 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 : sort === 'fall' ? h('span', { className: 'sw-col-caret' }, '▴') : null)),
           h('div', {
             className: 'sw-list-wrap', ref: listRef,
+            onPointerMove: editing ? moveDrag : undefined,
+            onPointerUp: editing ? endDrag : undefined,
+            onPointerCancel: editing ? endDrag : undefined,
             onScroll: () => {
               if (rowMenu) setRowMenu(null)
               if (listRef.current) scrollByGroup.current.set(activeGroup.id, listRef.current.scrollTop)
             },
           },
-            rows.length > 0
-              ? h('ul', { className: 'sw-list', 'aria-label': t('list.label') }, rows.map(row => h(QuoteRow, {
+            displayRows.length > 0
+              ? h('ul', { className: 'sw-list', 'aria-label': t('list.label') }, displayRows.map(row => h(QuoteRow, {
                 key: row.id, row, quote: cached[row.id],
                 status: quoteStatus(row, cached[row.id], live[row.id], lastChecked ?? Date.now(), prefs.settings.interval),
-                selected: row.id === selected,
+                selected: !editing && row.id === selected,
                 pinned: row.id === prefs.pinned,
+                editing, locked: row.id === prefs.pinned, dragging: dragId === row.id, onDragDown: startDrag,
                 detailId: 'sw-detail-' + row.id,
                 menuOpen: rowMenu?.rowId === row.id,
                 onSelect: id => { setSelected(id); setPendingRemove(null) },
@@ -888,13 +961,19 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 h('div', { className: 'sw-seeds' }, SEEDS.map(row => h('button', {
                   key: row.id, className: 'sw-pick', type: 'button', onClick: () => add(row),
                 }, h('span', null, row.name), icon('plus')))))),
-          h('div', { className: 'sw-foot', role: 'status', 'data-tone': footerTone },
-            h('span', null, t('foot.count', { count: rows.length })),
-            h('span', { title: failure?.detail || error || undefined },
-              loading ? t('foot.loading')
-                : issue ? sourceName(issue.provider) + ' · ' + reasonText(issue.code)
-                  : error || t('foot.checked', { time: lastChecked ? displayClockSeconds(lastChecked) : '—' }))),
-          selectedRow && h(Detail, {
+          editing
+            ? h('div', { className: 'sw-foot sw-foot-edit', role: 'status' },
+              h('span', null, t('order.editing')),
+              h('div', { className: 'sw-foot-actions' },
+                h('button', { type: 'button', className: 'sw-text', onClick: cancelOrderEdit }, t('action.cancel')),
+                h('button', { type: 'button', className: 'sw-group-ok', onClick: saveOrderEdit }, t('action.save'))))
+            : h('div', { className: 'sw-foot', role: 'status', 'data-tone': footerTone },
+              h('span', null, t('foot.count', { count: rows.length })),
+              h('span', { title: failure?.detail || error || undefined },
+                loading ? t('foot.loading')
+                  : issue ? sourceName(issue.provider) + ' · ' + reasonText(issue.code)
+                    : error || t('foot.checked', { time: lastChecked ? displayClockSeconds(lastChecked) : '—' }))),
+          !editing && selectedRow && h(Detail, {
             row: selectedRow, quote: cached[selectedRow.id],
             pinned: selectedRow.id === prefs.pinned,
             position: position.get(selectedRow.id), length: activeGroup.ids.length,
@@ -948,7 +1027,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
           })(),
           sortMenu && h(SortMenu, {
             x: sortMenu.x, y: sortMenu.y, anchor: sortMenu.anchor ?? null, sort,
-            onSelect: value => setSort(value),
+            onSelect: value => { if (value === 'manual') beginOrderEdit(); else setSort(value) },
             onSave: saveCustomOrder,
             onClose: () => setSortMenu(null),
           }),          moveMenu && (() => {

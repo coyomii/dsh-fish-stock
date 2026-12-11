@@ -23,6 +23,7 @@ const zh = {
   'action.closeSearch': '关闭搜索',
   'action.cancel': '取消',
   'action.confirm': '确定',
+  'action.save': '保存',
   'action.remove': '移除',
   'action.removeGroup': '从当前分组移除',
   'action.removeAll': '从所有分组移除',
@@ -103,6 +104,7 @@ const zh = {
   'sort.descToggle': '倒序',
   'sort.ascToggle': '正序',
   'sort.save': '保存为自定义排序',
+  'order.editing': '拖动调整顺序',
   'sort.rise': '涨幅优先',
   'sort.fall': '跌幅优先',
 
@@ -210,6 +212,7 @@ const en = {
   'action.closeSearch': 'Close search',
   'action.cancel': 'Cancel',
   'action.confirm': 'OK',
+  'action.save': 'Save',
   'action.remove': 'Remove',
   'action.removeGroup': 'Remove from this group',
   'action.removeAll': 'Remove from all groups',
@@ -290,6 +293,7 @@ const en = {
   'sort.descToggle': 'Descending',
   'sort.ascToggle': 'Ascending',
   'sort.save': 'Save as custom order',
+  'order.editing': 'Drag to reorder',
   'sort.rise': 'Gainers first',
   'sort.fall': 'Losers first',
 
