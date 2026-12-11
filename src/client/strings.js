@@ -16,6 +16,8 @@ const zh = {
   'panel.subtitle.markets': 'A 股 · 港股',
 
   'action.add': '添加股票',
+  'action.search': '搜索',
+  'action.back': '返回',
   'action.refresh': '刷新行情',
   'action.settings': '行情设置',
   'action.closeSearch': '关闭搜索',
@@ -95,6 +97,7 @@ const zh = {
   'list.label': '股票列表',
   'foot.loading': '正在更新行情…',
   'foot.count': '{count} 只自选',
+  'foot.breadth': '{count} 只 · 涨 {up} 跌 {down}',
   'foot.checked': '最近检查 {time}',
   'foot.summary': '{count} 只自选 · 最近检查 {time}',
   'action.more': '更多',
@@ -185,6 +188,8 @@ const en = {
   'panel.subtitle.markets': 'A-shares · Hong Kong',
 
   'action.add': 'Add stock',
+  'action.search': 'Search',
+  'action.back': 'Back',
   'action.refresh': 'Refresh quotes',
   'action.settings': 'Quote settings',
   'action.closeSearch': 'Close search',
@@ -264,6 +269,7 @@ const en = {
   'list.label': 'Stock list',
   'foot.loading': 'Updating quotes…',
   'foot.count': '{count} stocks',
+  'foot.breadth': '{count} stocks · {up} up / {down} down',
   'foot.checked': 'checked {time}',
   'foot.summary': '{count} stocks · checked {time}',
   'action.more': 'More',

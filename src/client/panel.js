@@ -20,6 +20,8 @@ const icons = {
   search: 'M15.5 15.5l3 3M16 9a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
   close: 'm5 5 10 10M15 5 5 15',
   check: 'm4 10 4 4 8-8',
+  sort: 'M4 6h8M4 10h6M4 14h4M15 5v10m0 0 2-2m-2 2-2-2',
+  back: 'M12 5 7 10l5 5',
   up: 'M10 16V4M10 4l4 4M10 4 6 8',
   down: 'M10 4v12M10 16l4-4M10 16l-4-4',
 }
@@ -190,25 +192,6 @@ const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, de
   && previous.onMore === next.onMore
   && previous.localeVersion === next.localeVersion)
 
-function BreadthSummary({ breadth }) {
-  const total = breadth.up + breadth.down + breadth.flat
-  const counts = [
-    ['up', t('summary.up', { count: breadth.up })],
-    ['down', t('summary.down', { count: breadth.down })],
-    ...(breadth.flat > 0 ? [['flat', t('summary.flat', { count: breadth.flat })]] : []),
-  ]
-  return h('div', { className: 'sw-summary' },
-    h('div', { className: 'sw-summary-head' },
-      h('span', { className: 'sw-summary-title' }, t('summary.title')),
-      h('span', { className: 'sw-summary-counts', 'aria-label': t('summary.label', breadth) },
-        total === 0 ? t('summary.empty')
-          : counts.map(([side, label], index) => h('span', { key: side, 'data-side': side }, (index > 0 ? ' · ' : '') + label)))),
-    h('div', { className: 'sw-summary-bar', role: 'img', 'aria-label': t('summary.label', breadth) },
-      total === 0
-        ? h('span', { 'data-side': 'empty', style: { flexGrow: 1 } })
-        : counts.map(([side]) => h('span', { key: side, 'data-side': side, style: { flexGrow: breadth[side] } }))))
-}
-
 /** Bottom sheet: the selected stock's facts, pinned in place under the list. */
 function Detail({
   row, quote, pinned, position, length, tickerIndex, tickerLength, groupCount, memberships,
@@ -373,7 +356,9 @@ function SettingsView({ prefs, cached, stats, store, onDone }) {
 
   return h('div', { className: 'sw-settings-view' },
     h('div', { className: 'sw-settings-head' },
+      h(IconButton, { name: 'back', label: t('action.back'), onClick: onDone }),
       h('h3', null, t('settings.title')),
+      h('div', { className: 'sw-spacer' }),
       h('button', { type: 'button', className: 'sw-text sw-settings-done', onClick: onDone }, t('settings.done'))),
     h('section', { className: 'sw-section' },
       h('h4', null, t('settings.quote')),
@@ -441,7 +426,9 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const [lookup, setLookup] = React.useState({ key: '', matches: [], issue: null })
     const [finding, setFinding] = React.useState(false)
     const [sort, setSort] = React.useState('manual')
+    const [sortMenu, setSortMenu] = React.useState(null)
     const queryRef = React.useRef(null)
+    const groupButtonRef = React.useRef(null)
     const listRef = React.useRef(null)
     const searchRef = React.useRef(null)
     const panelRef = React.useRef(null)
@@ -605,6 +592,16 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       wrap.scrollTop = scrollByGroup.current.get(activeGroup.id) ?? 0
     }, [activeGroup.id])
 
+    const openGroupMenu = React.useCallback(() => {
+      const box = groupButtonRef.current?.getBoundingClientRect()
+      setGroupMenu(box ? { x: box.left, y: box.bottom + 4 } : { x: 14, y: 70 })
+    }, [])
+
+    const openSortMenu = React.useCallback(element => {
+      const box = element?.getBoundingClientRect?.()
+      setSortMenu(box ? { x: Math.max(6, box.right - 160), y: box.bottom + 4 } : { x: 120, y: 70 })
+    }, [])
+
     const openRowMenu = React.useCallback((row, event) => {
       setRowMenu({ rowId: row.id, x: event.clientX, y: event.clientY, trigger: event.currentTarget })
     }, [])
@@ -631,61 +628,51 @@ export function createPanel({ store, api, refresh, watchPanel }) {
 
     return h('section', { className: 'sw-panel', 'data-stock-watch': '', 'data-up-color': prefs.settings.upColor, 'aria-label': t('panel.label'), ref: panelRef },
       h('style', null, stylesheet),
-      h('label', { className: 'sw-search-row' },
-        icon('search'),
-        h('input', {
-          type: 'search', className: 'sw-search-field', 'data-search-field': '',
-          autoComplete: 'off', maxLength: 48, placeholder: t('search.placeholder'), 'aria-label': t('search.label'),
-          value: query, ref: queryRef,
-          onFocus: () => setSearching(true),
-          onChange: event => { setQuery(event.target.value); setSearching(true) },
-          onKeyDown: event => {
-            if (event.key === 'Escape') { event.stopPropagation(); closeSearch() }
-            else if (event.key === 'Enter') {
-              event.preventDefault()
-              const first = [...candidates.values()].find(row => !watched.has(row.id))
-              if (first) add(first)
-            }
-          },
-        })),
-      h('div', { className: 'sw-toolbar' },
-        h('label', { className: 'sw-sort' },
-          h('span', { className: 'sw-sr' }, t('sort.label')),
-          h('select', { value: sort, onChange: e => setSort(e.target.value) },
-            h('option', { value: 'manual' }, t('sort.manual')),
-            h('option', { value: 'rise' }, t('sort.rise')),
-            h('option', { value: 'fall' }, t('sort.fall')))),
-        h('div', { className: 'sw-tools' },
-          h(IconButton, { name: 'refresh', label: t('action.refresh'), disabled: loading || !rows.length, onClick: () => void refresh() }),
-          h(IconButton, { name: 'settings', label: t('action.settings'), active: showSettings, 'aria-expanded': showSettings, onClick: () => { setSearching(false); setShowSettings(!showSettings) } }))),
       showSettings
         ? h('div', { className: 'sw-settings-scroll' }, h(SettingsView, { prefs, cached, stats, store, onDone: () => setShowSettings(false) }))
         : h(React.Fragment, null,
-          h('div', { className: 'sw-groups', 'aria-label': t('group.new') },
-            groups.map(group => groupDraft?.id === group.id
-              ? h('span', { key: group.id, className: 'sw-group-edit' }, groupInput())
-              : h('button', {
-                key: group.id, type: 'button', className: 'sw-group',
-                'data-active': group.id === activeGroup.id || undefined,
-                title: t('group.count', { name: groupName(group), count: group.ids.length }),
-                onClick: () => switchGroup(group.id),
-                onContextMenu: event => { event.preventDefault(); setGroupMenu({ id: group.id, x: event.clientX, y: event.clientY }) },
-              }, h('span', { className: 'sw-group-name' }, groupName(group)), h('small', null, group.ids.length))),
-            groupDraft && !groupDraft.id
-              ? h('span', { className: 'sw-group-edit' }, groupInput())
-              : h('button', {
-                type: 'button', className: 'sw-group sw-group-add',
-                title: t('group.new'), 'aria-label': t('group.new'), onClick: () => startCreate(),
-              }, '+')),
-          h('div', { className: 'sw-groups-select' },
-            h('select', {
-              value: activeGroup.id, 'aria-label': t('group.new'),
-              onChange: event => switchGroup(event.target.value),
-            }, groups.map(group => h('option', { key: group.id, value: group.id }, groupName(group) + ' (' + group.ids.length + ')'))),
-            h('button', {
-              type: 'button', className: 'sw-group-add',
-              title: t('group.new'), 'aria-label': t('group.new'), onClick: () => startCreate(),
-            }, '+')),
+          searching
+            ? h('div', { className: 'sw-toolbar sw-toolbar-search' },
+              icon('search'),
+              h('input', {
+                type: 'search', className: 'sw-search-field', 'data-search-field': '',
+                autoComplete: 'off', maxLength: 48, placeholder: t('search.placeholder'), 'aria-label': t('search.label'),
+                value: query, ref: queryRef,
+                onChange: event => setQuery(event.target.value),
+                onKeyDown: event => {
+                  if (event.key === 'Escape') { event.stopPropagation(); closeSearch() }
+                  else if (event.key === 'Enter') {
+                    event.preventDefault()
+                    const first = [...candidates.values()].find(row => !watched.has(row.id))
+                    if (first) add(first)
+                  }
+                },
+              }),
+              h(IconButton, { name: 'close', label: t('action.closeSearch'), onClick: closeSearch }))
+            : h('div', { className: 'sw-toolbar' },
+              h(IconButton, { name: 'search', label: t('action.search'), onClick: () => { setShowSettings(false); setSearching(true) } }),
+              h('button', {
+                type: 'button', className: 'sw-group-btn', ref: groupButtonRef,
+                'aria-haspopup': 'menu', 'aria-expanded': Boolean(groupMenu),
+                title: t('group.count', { name: groupName(activeGroup), count: activeGroup.ids.length }),
+                onClick: openGroupMenu,
+              }, h('span', { className: 'sw-group-btn-name' }, groupName(activeGroup)), h('small', null, activeGroup.ids.length)),
+              h('div', { className: 'sw-spacer' }),
+              h(IconButton, { name: 'sort', label: t('sort.label'), active: sort !== 'manual', 'aria-expanded': Boolean(sortMenu), onClick: event => openSortMenu(event.currentTarget) }),
+              h(IconButton, { name: 'refresh', label: t('action.refresh'), disabled: loading || !rows.length, onClick: () => void refresh() }),
+              h(IconButton, { name: 'settings', label: t('action.settings'), active: showSettings, 'aria-expanded': showSettings, onClick: () => { setSearching(false); setShowSettings(!showSettings) } })),
+          h('div', {
+            className: 'sw-breadth', role: 'img',
+            'aria-label': t('summary.label', breadth), title: t('summary.label', breadth),
+          },
+            breadth.up + breadth.down + breadth.flat === 0
+              ? h('span', { 'data-side': 'empty', style: { flexGrow: 1 } })
+              : [
+                breadth.up > 0 && h('span', { key: 'up', 'data-side': 'up', style: { flexGrow: breadth.up } }),
+                breadth.down > 0 && h('span', { key: 'down', 'data-side': 'down', style: { flexGrow: breadth.down } }),
+                breadth.flat > 0 && h('span', { key: 'flat', 'data-side': 'flat', style: { flexGrow: breadth.flat } }),
+              ].filter(Boolean)),
+          groupDraft && h('div', { className: 'sw-group-edit-row' }, groupInput()),
           groupDelete && (() => {
             const target = groups.find(group => group.id === groupDelete)
             if (!target) return null
@@ -725,7 +712,6 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 watchedItem ? h('small', { className: 'sw-recent-tag' }, t('search.added')) : icon('plus')))
               }))
               : h('p', { className: 'sw-message' }, t('search.recentEmpty')))),
-          h(BreadthSummary, { breadth }),
           rows.length > 0 && h('div', { className: 'sw-columns' },
             h('span', null, t('columns.name')), h('span', null, t('columns.price')), h('span', null, t('columns.change'))),
           h('div', {
@@ -755,7 +741,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                   key: row.id, className: 'sw-pick', type: 'button', onClick: () => add(row),
                 }, h('span', null, row.name), icon('plus')))))),
           h('div', { className: 'sw-foot', role: 'status', 'data-tone': footerTone },
-            h('span', null, t('group.count', { name: groupName(activeGroup), count: rows.length })),
+            h('span', null, t('foot.breadth', { count: rows.length, up: breadth.up, down: breadth.down })),
             h('span', { title: failure?.detail || error || undefined },
               loading ? t('foot.loading')
                 : issue ? sourceName(issue.provider) + ' · ' + reasonText(issue.code)
@@ -796,22 +782,29 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               onClose: closeRowMenu,
             })
           })(),
-          groupMenu && (() => {
-            const group = groups.find(item => item.id === groupMenu.id)
-            if (!group) return null
-            const index = groups.findIndex(item => item.id === group.id)
-            return h(Menu, {
-              x: groupMenu.x, y: groupMenu.y,
-              items: [
-                { key: 'rename', label: t('group.rename'), onSelect: () => startRename(group) },
-                { key: 'left', label: t('group.moveLeft'), disabled: group.id === DEFAULT_GROUP || index <= 1, onSelect: () => store.moveGroup(group.id, -1) },
-                { key: 'right', label: t('group.moveRight'), disabled: group.id === DEFAULT_GROUP || index >= groups.length - 1, onSelect: () => store.moveGroup(group.id, 1) },
-                { key: 'sep', separator: true },
-                { key: 'delete', label: t('group.delete'), danger: true, disabled: group.id === DEFAULT_GROUP, onSelect: () => setGroupDelete(group.id) },
-              ],
-              onClose: () => setGroupMenu(null),
-            })
-          })(),
+          groupMenu && h(Menu, {
+            x: groupMenu.x, y: groupMenu.y,
+            items: [
+              ...groups.map(group => ({
+                key: group.id,
+                label: groupName(group) + ' (' + group.ids.length + ')',
+                disabled: group.id === activeGroup.id,
+                onSelect: () => switchGroup(group.id),
+              })),
+              { key: 'sep', separator: true },
+              { key: 'new', label: t('group.new'), onSelect: () => startCreate() },
+              { key: 'rename', label: t('group.rename'), onSelect: () => startRename(activeGroup) },
+              { key: 'delete', label: t('group.delete'), danger: true, disabled: activeGroup.id === DEFAULT_GROUP, onSelect: () => setGroupDelete(activeGroup.id) },
+            ],
+            onClose: () => setGroupMenu(null),
+          }),
+          sortMenu && h(Menu, {
+            x: sortMenu.x, y: sortMenu.y,
+            items: [['manual', t('sort.manual')], ['rise', t('sort.rise')], ['fall', t('sort.fall')]].map(([value, label]) => ({
+              key: value, label, disabled: value === sort, onSelect: () => setSort(value),
+            })),
+            onClose: () => setSortMenu(null),
+          }),
           moveMenu && (() => {
             const stockId = moveMenu.stockId
             if (!rowsById.has(stockId)) return null
