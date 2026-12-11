@@ -105,6 +105,7 @@ const zh = {
   'sort.ascToggle': '正序',
   'sort.save': '保存为自定义排序',
   'order.editing': '拖动调整顺序',
+  'order.editHint': '已恢复自定义排序 · 再次点击可进入编辑',
   'sort.rise': '涨幅优先',
   'sort.fall': '跌幅优先',
 
@@ -294,6 +295,7 @@ const en = {
   'sort.ascToggle': 'Ascending',
   'sort.save': 'Save as custom order',
   'order.editing': 'Drag to reorder',
+  'order.editHint': 'Custom order restored · click again to edit',
   'sort.rise': 'Gainers first',
   'sort.fall': 'Losers first',
 

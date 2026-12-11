@@ -183,6 +183,7 @@ function SortMenu({ x, y, anchor, sort, editing, onSelect, onSave, onClose }) {
   },
   h('button', {
     type: 'button', role: 'menuitem', className: 'sw-sort-label',
+    title: dimension.key === 'manual' && sort === 'manual' && !editing ? t('order.editHint') : undefined,
     disabled: editing && dimension.key !== 'manual' || undefined,
     onClick: () => { onSelect(dimension.mode); onClose('action') },
   }, (isActive(dimension) ? '✓ ' : '') + dimension.label),
@@ -528,7 +529,9 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const [editing, setEditing] = React.useState(false)
     const [draftOrder, setDraftOrder] = React.useState([])
     const [dragId, setDragId] = React.useState(null)
+    const [hint, setHint] = React.useState(null)
     const dragRef = React.useRef(null)
+    const hintTimer = React.useRef(null)
     const [stripEdges, setStripEdges] = React.useState({ left: false, right: false })
     const queryRef = React.useRef(null)
     const stripRef = React.useRef(null)
@@ -698,7 +701,13 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       setSortMenu(box ? { x: Math.max(6, box.right - 170), y: box.bottom + 4, anchor: element } : { x: 120, y: 70, anchor: null })
     }, [])
 
+    const showHint = React.useCallback(text => {
+      setHint(text)
+      clearTimeout(hintTimer.current)
+      hintTimer.current = setTimeout(() => setHint(null), 4000)
+    }, [])
     const beginOrderEdit = React.useCallback(() => {
+      setHint(null)
       const pinnedId = prefs.pinned
       const ids = activeGroup.ids.filter(id => id !== pinnedId)
       setDraftOrder(pinnedId && activeGroup.ids.includes(pinnedId) ? [pinnedId, ...ids] : [...activeGroup.ids])
@@ -748,6 +757,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       setDragId(null)
     }, [])
 
+    React.useEffect(() => () => clearTimeout(hintTimer.current), [])
     React.useEffect(() => {
       if (!editing) return
       cancelOrderEdit()
@@ -980,7 +990,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 h('button', { type: 'button', className: 'sw-text', onClick: cancelOrderEdit }, t('action.cancel')),
                 h('button', { type: 'button', className: 'sw-group-ok', onClick: saveOrderEdit }, t('action.save'))))
             : h('div', { className: 'sw-foot', role: 'status', 'data-tone': footerTone },
-              h('span', null, t('foot.count', { count: rows.length })),
+              h('span', { className: hint ? 'sw-foot-hint' : undefined }, hint ?? t('foot.count', { count: rows.length })),
               h('span', { title: failure?.detail || error || undefined },
                 loading ? t('foot.loading')
                   : issue ? sourceName(issue.provider) + ' · ' + reasonText(issue.code)
@@ -1044,7 +1054,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               const action = manualSortAction(sort, editing)
               if (action === 'cancel') cancelOrderEdit()
               else if (action === 'edit') beginOrderEdit()
-              else setSort('manual')
+              else { setSort('manual'); showHint(t('order.editHint')) }
             },
             onSave: saveCustomOrder,
             onClose: () => setSortMenu(null),
