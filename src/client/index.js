@@ -154,14 +154,16 @@ export function apply(ctx) {
     store, session: ctx.sidebarRight.mounted, watchTicker,
     openStock: id => ctx.sidebarRight.openTab(KIND, { params: { symbol: id } }),
   })
-  function FooterAction() {
+  function FooterAction({ wide }) {
     const [openError, setOpenError] = React.useState(false)
     const shortcut = React.useSyncExternalStore(store.subscribe, () => store.get().prefs.settings.shortcut)
     const label = shortcut ? t('tab.title') + ' (' + shortcut + ')' : t('tab.title')
+    const wideMode = wide !== false
     return h(React.Fragment, null,
-      h('style', null, '.sw-footer-entry{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary,inherit);cursor:pointer;vertical-align:middle}.sw-footer-entry svg{display:block}.sw-footer-entry:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(106,117,128,.14));color:var(--dsw-alias-label-primary,inherit)}.sw-footer-entry:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#2457c6);outline-offset:1px}.sw-footer-tip{position:absolute;bottom:68px;left:14px;padding:6px 8px;border-radius:7px;background:var(--dsw-alias-bg-layer-1,#f4f6f8);font-size:11px;z-index:5}'),
+      h('style', null, '.sw-footer-entry{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;width:42px;height:42px;margin:4px 2px;padding:0;border:0;border-radius:12px;background:transparent;color:var(--dsw-alias-label-secondary,inherit);cursor:pointer}.sw-footer-entry.sw-footer-rail{width:36px;height:36px}.sw-footer-entry:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(106,117,128,.14));color:var(--dsw-alias-label-primary,inherit)}.sw-footer-entry:focus-visible{outline:1px solid var(--dsw-alias-brand-primary,#2457c6);outline-offset:1px}.sw-footer-entry svg{display:block;width:18px;height:18px}.sw-footer-entry.sw-footer-wide svg{width:16px;height:16px}.sw-footer-tip{position:absolute;bottom:68px;left:14px;padding:6px 8px;border-radius:7px;background:var(--dsw-alias-bg-layer-1,#f4f6f8);font-size:11px;z-index:5}'),
       h('button', {
-        type: 'button', className: 'sw-footer-entry', title: label, 'aria-label': label, 'data-stock-watch-entry': '',
+        type: 'button', className: 'sw-footer-entry ' + (wideMode ? 'sw-footer-wide' : 'sw-footer-rail'),
+        title: label, 'aria-label': label, 'data-stock-watch-entry': '',
         'aria-pressed': panels > 0,
         onClick: () => setOpenError(!togglePanel()),
         onBlur: () => setOpenError(false),
