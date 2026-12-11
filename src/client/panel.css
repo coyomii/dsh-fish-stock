@@ -39,6 +39,21 @@
 
 .sw-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 6px; flex: none; }
 
+/* Always-visible search field above the toolbar. */
+.sw-search-row {
+  flex: none; display: flex; align-items: center; gap: 6px;
+  margin: 0 14px 6px; padding: 0 10px; height: 30px;
+  border: 1px solid var(--sw-line); border-radius: 8px; background: var(--sw-paper);
+}
+.sw-search-row > svg { flex: none; width: 14px; height: 14px; color: var(--sw-muted); }
+.sw-search-row:focus-within { outline: 2px solid var(--sw-accent); outline-offset: 1px; }
+.sw-search-field {
+  flex: 1; min-width: 0; height: 100%; border: 0; background: transparent;
+  font-size: 12px; color: var(--sw-fg);
+}
+.sw-search-field::placeholder { color: var(--sw-muted); }
+.sw-search-field::-webkit-search-cancel-button { display: none; }
+
 /* Group tabs: chips, replaced by a dropdown under 272px. */
 .sw-groups {
   flex: none; display: flex; align-items: center; gap: 4px;
@@ -276,7 +291,7 @@
 
 /* Search, settings and empty states keep their earlier layout. */
 .sw-search-pop {
-  position: absolute; top: 44px; left: 12px; right: 12px; z-index: 40;
+  position: absolute; top: 40px; left: 12px; right: 12px; z-index: 40;
   padding: 8px; border-radius: 10px;
   background: var(--dsw-alias-bg-base, #fff);
   border: 1px solid var(--dsw-alias-border-l3, #e0e8ef);
@@ -332,6 +347,14 @@
 .sw-view-head { display: flex; align-items: center; justify-content: space-between; }
 .sw-view-head h3 { font-size: 13px; font-weight: 650; }
 .sw-settings-view > label { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px; }
+.sw-shortcut-row { display: flex; align-items: center; gap: 6px; padding: 4px 2px; }
+.sw-shortcut-row > span { flex: 1; }
+.sw-shortcut {
+  min-width: 96px; height: 26px; padding: 0 10px;
+  border: 1px solid var(--sw-line); border-radius: 6px;
+  background: var(--sw-paper); font-size: 12px; font-variant-numeric: tabular-nums;
+}
+.sw-shortcut[data-recording] { border-color: var(--sw-accent); color: var(--sw-accent); }
 .sw-import {
   width: 100%; min-height: 56px; resize: vertical;
   border: 1px solid var(--sw-line); border-radius: 6px;

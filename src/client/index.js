@@ -2,12 +2,13 @@ import React from 'react'
 import { remote } from './remote-client.js'
 import { marketWindow } from '../host/market-clock.js'
 import { createPanel, icon } from './panel.js'
+import { matchesShortcut } from '../shared/shortcut.js'
 import { createStore, PREFS } from './state.js'
 import { installStrings, t } from './strings.js'
 import { createTicker } from './ticker.js'
 import { quoteSymbols } from './ticker-layout.js'
 
-export const inject = ['slots', 'sidebarRightTabs', 'sidebarRight', 'remote']
+export const inject = ['slots', 'sidebarRightTabs', 'sidebarRight', 'layout', 'remote']
 
 const h = React.createElement
 const KIND = 'stock-watch'
@@ -110,6 +111,18 @@ export function apply(ctx) {
     return () => { tickers -= 1; schedule() }
   }
 
+  /** One entry point for the footer button and the keyboard shortcut. */
+  function togglePanel() {
+    try {
+      if (panels > 0) ctx.layout.closeRightbar()
+      else ctx.sidebarRight.openTab(KIND)
+      return true
+    } catch (error) {
+      console.info('[stock-watch] right sidebar unavailable', error?.message)
+      return false
+    }
+  }
+
   ctx.effect(() => {
     const onVisibility = () => {
       if (document.hidden) clearTimeout(timer)
@@ -142,14 +155,14 @@ export function apply(ctx) {
   })
   function FooterAction() {
     const [openError, setOpenError] = React.useState(false)
+    const shortcut = React.useSyncExternalStore(store.subscribe, () => store.get().prefs.settings.shortcut)
+    const label = shortcut ? t('tab.title') + ' (' + shortcut + ')' : t('tab.title')
     return h(React.Fragment, null,
       h('style', null, '.sw-footer-entry{display:inline-grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,inherit);cursor:pointer}.sw-footer-entry:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(106,117,128,.14));color:var(--dsw-alias-label-primary,inherit)}.sw-footer-entry:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#2457c6);outline-offset:1px}.sw-footer-tip{position:absolute;bottom:68px;left:14px;padding:6px 8px;border-radius:7px;background:var(--dsw-alias-bg-layer-1,#f4f6f8);font-size:11px;z-index:5}'),
       h('button', {
-        type: 'button', className: 'sw-footer-entry', title: t('tab.title'), 'aria-label': t('tab.title'), 'data-stock-watch-entry': '',
-        onClick: () => {
-          try { ctx.sidebarRight.openTab(KIND); setOpenError(false) }
-          catch (error) { setOpenError(true); console.info('[stock-watch] right sidebar unavailable', error.message) }
-        },
+        type: 'button', className: 'sw-footer-entry', title: label, 'aria-label': label, 'data-stock-watch-entry': '',
+        'aria-pressed': panels > 0,
+        onClick: () => setOpenError(!togglePanel()),
         onBlur: () => setOpenError(false),
       }, icon('chart')),
       openError && h('span', { className: 'sw-footer-tip', role: 'status' }, t('footer.tip')))
@@ -164,5 +177,19 @@ export function apply(ctx) {
   ctx.effect(() => ctx.slots.inject('shell.overlay', () =>
     ctx.slots.register({ name: 'shell.overlay', id: KIND }, Ticker)), 'stock-watch: conversation ticker')
   ctx.effect(() => ctx.slots.inject('sidebar.footer.action', () =>
-    ctx.slots.register({ name: 'sidebar.footer.action', id: KIND, order: 40 }, FooterAction)), 'stock-watch: footer entry')
+    ctx.slots.register({ name: 'sidebar.footer.action', id: KIND, order: 10 }, FooterAction)), 'stock-watch: footer entry')
+
+  ctx.effect(() => {
+    const onKey = event => {
+      const combo = store.get().prefs.settings.shortcut
+      if (!combo || event.repeat) return
+      const target = event.target
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || ''))) return
+      if (!matchesShortcut(event, combo)) return
+      event.preventDefault()
+      togglePanel()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, 'stock-watch: shortcut')
 }

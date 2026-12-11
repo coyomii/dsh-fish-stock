@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { compactCount, direction, displayPct, displayTime, displayValue, INTERVALS, MAX_GROUP_NAME, SEEDS, symbol } from '../shared/model.js'
 import { displayClockSeconds, fullClock } from '../shared/time.js'
 import { DEFAULT_GROUP } from './state.js'
+import { eventCombo } from '../shared/shortcut.js'
 import { strings, t } from './strings.js'
 import { quoteStatus, quoteTimeLabel, sameSession, shouldFlash, statusKind, statusText, summarizeQuotes } from './view.js'
 import stylesheet from './panel.css'
@@ -310,6 +311,22 @@ function SettingsView({ prefs, cached, stats, store, onDone }) {
   const [draft, setDraft] = React.useState('')
   const [transfer, setTransfer] = React.useState(null)
   const [copied, setCopied] = React.useState(false)
+  const [recording, setRecording] = React.useState(false)
+
+  React.useEffect(() => {
+    if (!recording) return
+    const onKey = event => {
+      event.preventDefault()
+      event.stopPropagation()
+      if (event.key === 'Escape') { setRecording(false); return }
+      const combo = eventCombo(event)
+      if (!combo) return
+      store.configure({ shortcut: combo })
+      setRecording(false)
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
+  }, [recording, store])
 
   async function copyAll() {
     const text = JSON.stringify(store.exportPrefs(), null, 2)
@@ -338,6 +355,17 @@ function SettingsView({ prefs, cached, stats, store, onDone }) {
       INTERVALS.map(value => h('option', { key: value, value }, t('settings.interval.option', { seconds: value }))))),
     h('label', null, t('settings.upColor'), h('select', { value: prefs.settings.upColor, onChange: e => store.configure({ upColor: e.target.value }) },
       h('option', { value: 'red' }, t('settings.upColor.red')), h('option', { value: 'green' }, t('settings.upColor.green')))),
+    h('div', { className: 'sw-shortcut-row' },
+      h('span', null, t('settings.shortcut')),
+      h('button', {
+        type: 'button', className: 'sw-shortcut', 'data-recording': recording || undefined,
+        title: t('settings.shortcut.hint'), 'aria-label': t('settings.shortcut'),
+        onClick: () => setRecording(!recording),
+      }, recording ? t('settings.shortcut.press') : (prefs.settings.shortcut || t('settings.shortcut.none'))),
+      h('button', {
+        type: 'button', className: 'sw-text', disabled: !prefs.settings.shortcut || recording,
+        onClick: () => store.configure({ shortcut: null }),
+      }, t('settings.shortcut.clear'))),
     h(TickerSettings, { prefs, cached, store }),
     h('div', { className: 'sw-ticker-settings' },
       h('h3', null, t('settings.data')),
@@ -396,7 +424,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       if (!searching) return
       const outside = event => {
         if (searchRef.current?.contains(event.target)) return
-        if (event.target.closest?.('[data-search-trigger]')) return
+        if (event.target.closest?.('[data-search-field]')) return
         setSearching(false)
       }
       document.addEventListener('pointerdown', outside, true)
@@ -478,8 +506,9 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     }
 
     function closeSearch() {
+      setQuery('')
       setSearching(false)
-      requestAnimationFrame(() => panelRef.current?.querySelector('[data-search-trigger]')?.focus({ preventScroll: true }))
+      queryRef.current?.blur()
     }
 
     function openRecent(id) {
@@ -567,6 +596,23 @@ export function createPanel({ store, api, refresh, watchPanel }) {
 
     return h('section', { className: 'sw-panel', 'data-stock-watch': '', 'data-up-color': prefs.settings.upColor, 'aria-label': t('panel.label'), ref: panelRef },
       h('style', null, stylesheet),
+      h('label', { className: 'sw-search-row' },
+        icon('search'),
+        h('input', {
+          type: 'search', className: 'sw-search-field', 'data-search-field': '',
+          autoComplete: 'off', maxLength: 48, placeholder: t('search.placeholder'), 'aria-label': t('search.label'),
+          value: query, ref: queryRef,
+          onFocus: () => setSearching(true),
+          onChange: event => { setQuery(event.target.value); setSearching(true) },
+          onKeyDown: event => {
+            if (event.key === 'Escape') { event.stopPropagation(); closeSearch() }
+            else if (event.key === 'Enter') {
+              event.preventDefault()
+              const first = [...candidates.values()].find(row => !watched.has(row.id))
+              if (first) add(first)
+            }
+          },
+        })),
       h('div', { className: 'sw-toolbar' },
         h('label', { className: 'sw-sort' },
           h('span', { className: 'sw-sr' }, t('sort.label')),
@@ -575,7 +621,6 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             h('option', { value: 'rise' }, t('sort.rise')),
             h('option', { value: 'fall' }, t('sort.fall')))),
         h('div', { className: 'sw-tools' },
-          h(IconButton, { name: 'plus', label: t('action.add'), active: searching, 'aria-expanded': searching, 'data-search-trigger': '', onClick: () => { setShowSettings(false); setSearching(!searching) } }),
           h(IconButton, { name: 'refresh', label: t('action.refresh'), disabled: loading || !rows.length, onClick: () => void refresh() }),
           h(IconButton, { name: 'settings', label: t('action.settings'), active: showSettings, 'aria-expanded': showSettings, onClick: () => { setSearching(false); setShowSettings(!showSettings) } }))),
       showSettings
@@ -620,12 +665,6 @@ export function createPanel({ store, api, refresh, watchPanel }) {
           searching && h('div', {
             className: 'sw-search-pop', role: 'dialog', 'aria-label': t('search.label'), ref: searchRef,
           },
-          h('form', { className: 'sw-search', role: 'search', onSubmit: e => { e.preventDefault(); const first = [...candidates.values()].find(row => !watched.has(row.id)); if (first) add(first) } },
-            icon('search'),
-            h('input', { autoComplete: 'off', maxLength: 48, placeholder: t('search.placeholder'), 'aria-label': t('search.label'), value: query, ref: queryRef,
-              onChange: e => setQuery(e.target.value),
-              onKeyDown: e => { if (e.key === 'Escape') { e.stopPropagation(); closeSearch() } } }),
-            h(IconButton, { name: 'close', label: t('action.closeSearch'), onClick: closeSearch })),
           h('p', { className: 'sw-search-hint' }, t('group.addTo', { name: groupName(activeGroup) })),
           waiting && h('p', { className: 'sw-message', role: 'status' }, t('search.waiting')),
           !waiting && resultForQuery.issue && trimmedQuery && h('p', { className: 'sw-message' }, t('search.failed', { reason: reasonText(resultForQuery.issue) })),

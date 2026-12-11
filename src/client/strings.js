@@ -39,6 +39,11 @@ const zh = {
   'settings.upColor': '上涨颜色',
   'settings.upColor.red': '红涨绿跌',
   'settings.upColor.green': '绿涨红跌',
+  'settings.shortcut': '快捷键',
+  'settings.shortcut.press': '按下快捷键…',
+  'settings.shortcut.none': '未设置',
+  'settings.shortcut.clear': '清除',
+  'settings.shortcut.hint': '任意位置按下该组合键，打开或关闭行情面板',
   'settings.source': '行情来自新浪财经和腾讯财经。报价时间以数据源为准。',
 
   'ticker.section': '对话栏固定行情',
@@ -196,6 +201,11 @@ const en = {
   'settings.upColor': 'Up color',
   'settings.upColor.red': 'Red up, green down',
   'settings.upColor.green': 'Green up, red down',
+  'settings.shortcut': 'Shortcut',
+  'settings.shortcut.press': 'Press keys…',
+  'settings.shortcut.none': 'Not set',
+  'settings.shortcut.clear': 'Clear',
+  'settings.shortcut.hint': 'Opens or closes the quote panel from anywhere',
   'settings.source': 'Quotes come from Sina and Tencent. Quote times follow the source.',
 
   'ticker.section': 'Pinned in the composer',

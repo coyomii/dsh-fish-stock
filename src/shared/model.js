@@ -1,5 +1,7 @@
+import { parseCombo } from './shortcut.js'
+
 export const INTERVALS = [5, 10, 15, 30]
-export const DEFAULT_SETTINGS = { interval: 10, upColor: 'red' }
+export const DEFAULT_SETTINGS = { interval: 10, upColor: 'red', shortcut: 'Alt+Shift+S' }
 export const MAX_SYMBOLS = 100
 export const MAX_GROUPS = 20
 export const MAX_GROUP_NAME = 8
@@ -52,6 +54,7 @@ export function settings(value) {
   return {
     interval: INTERVALS.includes(value?.interval) ? value.interval : DEFAULT_SETTINGS.interval,
     upColor: value?.upColor === 'green' ? 'green' : 'red',
+    shortcut: value && 'shortcut' in value ? parseCombo(value.shortcut) : DEFAULT_SETTINGS.shortcut,
   }
 }
 
