@@ -199,3 +199,23 @@ test('deleting a group returns its stocks to the default group', () => {
   assert.deepEqual(prefs.groups[0].ids, [item.id, hk.id])
   assert.equal(prefs.activeGroup, 'default')
 })
+test('groups reorder without moving the default group', () => {
+  const store = createStore(memoryStorage())
+  const first = store.createGroup('A')
+  const second = store.createGroup('B')
+  assert.deepEqual(store.get().prefs.groups.map(group => group.name), ['', 'A', 'B'])
+  assert.equal(store.moveGroup(second.id, -1), true)
+  assert.deepEqual(store.get().prefs.groups.map(group => group.name), ['', 'B', 'A'])
+  assert.equal(store.moveGroup(first.id, -1), true)
+  assert.deepEqual(store.get().prefs.groups.map(group => group.name), ['', 'A', 'B'])
+  assert.equal(store.moveGroup(first.id, -5), false)
+  assert.equal(store.moveGroup('default', 1), false)
+})
+
+test('a group cannot take the default position or move past the edge', () => {
+  const store = createStore(memoryStorage())
+  const only = store.createGroup('科技')
+  assert.equal(store.moveGroup(only.id, -1), false)
+  assert.equal(store.moveGroup(only.id, 1), false)
+  assert.deepEqual(store.get().prefs.groups.map(group => group.name), ['', '科技'])
+})
