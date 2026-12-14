@@ -179,3 +179,23 @@ test('saving a custom order rewrites the active group', () => {
   store.setGroupOrder(['SH.999999'])
   assert.deepEqual(store.get().prefs.groups[0].ids, [third.id, item.id, hk.id])
 })
+test('duplicate group names get a suffix and empty names are refused', () => {
+  const store = createStore(memoryStorage())
+  const first = store.createGroup('科技')
+  const second = store.createGroup('科技')
+  assert.equal(second.name, '科技 2')
+  assert.equal(store.createGroup('   '), null)
+  assert.equal(store.renameGroup(first.id, ''), false)
+})
+
+test('deleting a group returns its stocks to the default group', () => {
+  const store = createStore(memoryStorage())
+  store.add(item)
+  const group = store.createGroup('科技')
+  store.add(hk)
+  assert.equal(store.removeGroup(group.id), true)
+  const prefs = store.get().prefs
+  assert.equal(prefs.groups.length, 1)
+  assert.deepEqual(prefs.groups[0].ids, [item.id, hk.id])
+  assert.equal(prefs.activeGroup, 'default')
+})

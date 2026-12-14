@@ -1,6 +1,6 @@
 import React from 'react'
 import { createPortal } from 'react-dom'
-import { compactCount, direction, displayPct, displayTime, displayValue, INTERVALS, MAX_GROUP_NAME, SEEDS, symbol } from '../shared/model.js'
+import { compactCount, direction, displayPct, displayTime, displayValue, INTERVALS, MAX_GROUP_NAME, MAX_GROUPS, SEEDS, symbol } from '../shared/model.js'
 import { displayClockSeconds, fullClock } from '../shared/time.js'
 import { DEFAULT_GROUP } from './state.js'
 import { eventCombo } from '../shared/shortcut.js'
@@ -10,6 +10,7 @@ import { quoteStatus, quoteTimeLabel, sameSession, shouldFlash, statusKind, stat
 import stylesheet from './panel.css'
 
 const h = React.createElement
+const groupLabel = group => group?.name || t('group.default')
 export const fullTime = fullClock
 const currency = id => id.startsWith('HK.') ? 'HKD' : 'CNY'
 const priceText = value => displayValue(value, { decimals: Number.isFinite(value) && Math.round(value * 100) !== value * 100 && Math.abs(value * 100 - Math.round(value * 100)) > 1e-6 ? 3 : 2 })
@@ -429,6 +430,83 @@ function ShortcutField({ label, hint, value, onChange }) {
     }, t('settings.shortcut.clear')))
 }
 
+/** Group management in settings: rename in place, delete with confirmation, add new. */
+function GroupsSection({ prefs, store }) {
+  const [name, setName] = React.useState('')
+  const [confirming, setConfirming] = React.useState(null)
+  const [notice, setNotice] = React.useState(null)
+  const groups = prefs.groups
+  const full = groups.length >= MAX_GROUPS
+  const target = groups.find(group => group.id === confirming) ?? null
+
+  function addGroup() {
+    if (!name.trim()) return
+    const created = store.createGroup(name)
+    if (!created) {
+      setNotice(t('error.groupLimit', { count: MAX_GROUPS }))
+      return
+    }
+    setName('')
+    setNotice(t('group.added', { name: created.name }))
+  }
+
+  function rename(group, value) {
+    const clean = value.trim()
+    if (!clean || clean === (group.name || '')) return
+    if (!store.renameGroup(group.id, clean)) setNotice(t('group.renameFailed'))
+  }
+
+  return h('section', { className: 'sw-section' },
+    h('h4', null, t('group.manage')),
+    groups.map(group => h('div', { key: group.id + ':' + (group.name || ''), className: 'sw-setting sw-group-line' },
+      h('input', {
+        className: 'sw-group-name', defaultValue: group.name || '', placeholder: t('group.default'),
+        maxLength: MAX_GROUP_NAME, 'aria-label': t('group.rename'),
+        onBlur: event => rename(group, event.target.value),
+        onKeyDown: event => {
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            event.currentTarget.blur()
+          } else if (event.key === 'Escape') {
+            event.stopPropagation()
+            event.currentTarget.value = group.name || ''
+            event.currentTarget.blur()
+          }
+        },
+      }),
+      h('small', { className: 'sw-group-line-count' }, t('group.countShort', { count: group.ids.length })),
+      h('button', {
+        type: 'button', className: 'sw-text sw-danger',
+        disabled: group.id === DEFAULT_GROUP, onClick: () => setConfirming(group.id),
+      }, t('group.delete')))),
+    h('div', { className: 'sw-setting sw-group-line' },
+      h('input', {
+        className: 'sw-group-name', value: name, maxLength: MAX_GROUP_NAME,
+        placeholder: t('group.namePlaceholder'), 'aria-label': t('group.new'),
+        onChange: event => setName(event.target.value),
+        onKeyDown: event => {
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            addGroup()
+          }
+        },
+      }),
+      h('button', {
+        type: 'button', className: 'sw-text', disabled: !name.trim() || full, onClick: addGroup,
+      }, t('group.add'))),
+    target && h('p', { className: 'sw-section-note sw-group-confirm-line', role: 'alert' },
+      h('span', null, t('group.deleteConfirm', { name: groupLabel(target), count: target.ids.length, target: groupLabel(groups[0]) })),
+      h('button', { type: 'button', className: 'sw-text', onClick: () => setConfirming(null) }, t('action.cancel')),
+      h('button', {
+        type: 'button', className: 'sw-text sw-danger',
+        onClick: () => {
+          store.removeGroup(target.id)
+          setConfirming(null)
+          setNotice(t('group.deleted', { name: groupLabel(target) }))
+        },
+      }, t('group.deleteNamed', { name: groupLabel(target) }))),
+    notice && h('p', { className: 'sw-section-note', role: 'status' }, notice))
+}
 function SettingsView({ prefs, cached, stats, store, onDone }) {
   const [draft, setDraft] = React.useState('')
   const [transfer, setTransfer] = React.useState(null)
@@ -459,6 +537,7 @@ function SettingsView({ prefs, cached, stats, store, onDone }) {
       h('h3', null, t('settings.title')),
       h('div', { className: 'sw-spacer' }),
       h('button', { type: 'button', className: 'sw-text sw-settings-done', onClick: onDone }, t('settings.done'))),
+    h(GroupsSection, { prefs, store }),
     h('section', { className: 'sw-section' },
       h('h4', null, t('settings.quote')),
       h('div', { className: 'sw-setting' },
@@ -602,7 +681,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const rowIndex = new Map(prefs.rows.map((row, position) => [row.id, position]))
     const rows = sortRows(baseRows, { sort, cached, pinned: prefs.pinned, order: rowIndex })
     const displayRows = editing ? draftOrder.map(id => rowsById.get(id)).filter(Boolean) : rows
-    const groupName = group => group?.name || t('group.default')
+    const groupName = groupLabel
     const breadth = summarizeQuotes(rows, cached)
     const selectedRow = rows.find(row => row.id === selected) ?? null
 
@@ -891,7 +970,12 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             h('button', {
               type: 'button', className: 'sw-group-add',
               title: t('group.new'), 'aria-label': t('group.new'), onClick: () => startCreate(),
-            }, icon('plus'))),
+            }, icon('plus')),
+            h('button', {
+              type: 'button', className: 'sw-group-more',
+              title: t('group.manage'), 'aria-label': t('group.manage'),
+              onClick: () => { setSearching(false); setShowSettings(true) },
+            }, '⋯')),
           h('div', { className: 'sw-breadth-row', ref: breadthRef },
             h('div', {
               className: 'sw-breadth', role: 'img',
