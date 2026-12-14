@@ -12,7 +12,7 @@ export const inject = ['slots', 'sidebarRightTabs', 'sidebarRight', 'layout', 'r
 
 const h = React.createElement
 const KIND = 'stock-watch'
-const TAB = 'dsh-stock-watch'
+const TAB = 'dsh-fish-stock'
 
 function useStorage() {
   const storage = globalThis.localStorage

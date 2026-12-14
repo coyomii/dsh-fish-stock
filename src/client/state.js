@@ -3,10 +3,10 @@ import {
 } from '../shared/model.js'
 import { t } from './strings.js'
 
-export const PREFS = 'dsh-stock-watch/preferences-v1'
-const CACHE = 'dsh-stock-watch/quotes-v1'
-export const STATS = 'dsh-stock-watch/stats-v1'
-export const RECENTS = 'dsh-stock-watch/recents-v1'
+export const PREFS = 'dsh-fish-stock/preferences-v1'
+const CACHE = 'dsh-fish-stock/quotes-v1'
+export const STATS = 'dsh-fish-stock/stats-v1'
+export const RECENTS = 'dsh-fish-stock/recents-v1'
 export const DEFAULT_GROUP = 'default'
 const MAX_RECENTS = 6
 
@@ -103,7 +103,28 @@ function cleanPrefs(value) {
   }
 }
 
-export function createStore(storage) {
+const LEGACY_KEYS = {
+  [PREFS]: 'dsh-stock-watch/preferences-v1',
+  [CACHE]: 'dsh-stock-watch/quotes-v1',
+  [STATS]: 'dsh-stock-watch/stats-v1',
+  [RECENTS]: 'dsh-stock-watch/recents-v1',
+}
+
+/** Read through to the pre-rename keys once, so existing installs keep their data. */
+function withLegacy(storage) {
+  return {
+    getItem(key) {
+      const value = storage.getItem(key)
+      if (value != null) return value
+      const legacy = LEGACY_KEYS[key]
+      return legacy ? storage.getItem(legacy) : null
+    },
+    setItem(key, value) { storage.setItem(key, value) },
+  }
+}
+
+export function createStore(rawStorage) {
+  const storage = withLegacy(rawStorage)
   const saved = read(storage, CACHE)
   const cached = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}
   let state = {

@@ -242,3 +242,13 @@ test('adding stamps addedAt and a reload keeps it', () => {
   assert.ok(Number.isFinite(stamp))
   assert.equal(createStore(storage).get().prefs.rows[0].addedAt, stamp)
 })
+test('the pre-rename storage key still loads and new writes use the new key', () => {
+  const legacy = 'dsh-stock-watch/preferences-v1'
+  const storage = memoryStorage({ [legacy]: JSON.stringify({ rows: [{ id: 'SH.600519', name: '贵州茅台' }] }) })
+  const store = createStore(storage)
+  assert.deepEqual(store.get().prefs.rows.map(row => row.id), ['SH.600519'])
+  store.add({ id: 'HK.00700', name: '腾讯控股' })
+  const written = JSON.parse(storage.getItem(PREFS))
+  assert.deepEqual(written.rows.map(row => row.id), ['SH.600519', 'HK.00700'])
+  assert.equal(storage.getItem(legacy), JSON.stringify({ rows: [{ id: 'SH.600519', name: '贵州茅台' }] }))
+})
