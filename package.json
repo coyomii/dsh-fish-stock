@@ -1,0 +1,83 @@
+{
+  "name": "dsh-fish-stock",
+  "version": "1.1.6",
+  "type": "module",
+  "description": "DeepSeek Harness 右侧栏自选行情：A 股/指数/港股、分组与自定义排序、对话栏固定行情；Host 直连新浪/腾讯，不消耗模型额度。",
+  "license": "MIT",
+  "author": {
+    "name": "coyomii",
+    "url": "https://github.com/coyomii"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/coyomii/dsh-fish-stock.git"
+  },
+  "homepage": "https://github.com/coyomii/dsh-fish-stock#readme",
+  "bugs": {
+    "url": "https://github.com/coyomii/dsh-fish-stock/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "stock",
+    "watchlist",
+    "quotes",
+    "a-share",
+    "hk-stock"
+  ],
+  "icon": "./icon.svg",
+  "engines": {
+    "dsh": "^0.3.0-rc.1"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./typert": "./typert.js",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "typert.js",
+    "src/host",
+    "src/shared",
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale",
+    "docs",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "prepack": "node scripts/build.mjs",
+    "test": "node --test"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "compatibility": {
+      "dshReleases": {
+        "0.3.0-rc.1": "compatible"
+      },
+      "dsh": "^0.3.0-rc.1"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-api-gateway",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
+    }
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "~3.19.0",
+    "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

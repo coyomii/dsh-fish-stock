@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "DSH Stock Watch",
+    "description": "A-share, index and Hong Kong quotes in the DSH right sidebar. Open it from the trend icon at the bottom of the left sidebar, add a stock by name or code (SH.600519, HK.00700), expand a row and choose \"Pin to composer\" to keep it beside the conversation tabs. Right-click a pinned chip for open, unpin or remove. The Host fetches Sina and Tencent directly, so quotes never spend model credits; the watchlist, pins and settings live in this client's local storage and survive restarts. Trading status is estimated from the regular session, so holidays are not detected; US symbols are not supported.",
+    "detail": "docs/DETAIL.md"
+  }
+}
