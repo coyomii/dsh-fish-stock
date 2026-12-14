@@ -430,7 +430,7 @@ function ShortcutField({ label, hint, value, onChange }) {
     }, t('settings.shortcut.clear')))
 }
 
-/** Group management in settings: rename in place, delete with confirmation, add new. */
+/** Group management in settings, using the same row grammar as the ticker list. */
 function GroupsSection({ prefs, store }) {
   const [name, setName] = React.useState('')
   const [confirming, setConfirming] = React.useState(null)
@@ -458,10 +458,13 @@ function GroupsSection({ prefs, store }) {
 
   return h('section', { className: 'sw-section' },
     h('h4', null, t('group.manage')),
-    groups.map((group, index) => h('div', { key: group.id + ':' + (group.name || ''), className: 'sw-setting sw-group-line' },
+    h('div', { className: 'sw-ticker-list' },
+      groups.map((group, index) => h('div', {
+        key: group.id + ':' + (group.name || ''), className: 'sw-ticker-row',
+      },
       h('input', {
         className: 'sw-group-name', defaultValue: group.name || '', placeholder: t('group.default'),
-        maxLength: MAX_GROUP_NAME, 'aria-label': t('group.rename'),
+        maxLength: MAX_GROUP_NAME, 'aria-label': t('group.rename'), title: t('group.rename'),
         onBlur: event => rename(group, event.target.value),
         onKeyDown: event => {
           if (event.key === 'Enter') {
@@ -475,37 +478,36 @@ function GroupsSection({ prefs, store }) {
         },
       }),
       h('small', { className: 'sw-group-line-count' }, t('group.countShort', { count: group.ids.length })),
-      h('button', {
-        type: 'button', className: 'sw-group-move',
-        title: t('action.moveUp'), 'aria-label': t('action.moveUpNamed', { name: groupLabel(group) }),
+      h(IconButton, {
+        name: 'up', label: t('action.moveUpNamed', { name: groupLabel(group) }),
         disabled: group.id === DEFAULT_GROUP || index <= 1,
         onClick: () => store.moveGroup(group.id, -1),
-      }, '↑'),
-      h('button', {
-        type: 'button', className: 'sw-group-move',
-        title: t('action.moveDown'), 'aria-label': t('action.moveDownNamed', { name: groupLabel(group) }),
+      }),
+      h(IconButton, {
+        name: 'down', label: t('action.moveDownNamed', { name: groupLabel(group) }),
         disabled: index === 0 || index >= groups.length - 1,
         onClick: () => store.moveGroup(group.id, 1),
-      }, '↓'),
-      h('button', {
-        type: 'button', className: 'sw-text sw-danger',
-        disabled: group.id === DEFAULT_GROUP, onClick: () => setConfirming(group.id),
-      }, t('group.remove')))),
-    h('div', { className: 'sw-setting sw-group-line' },
-      h('input', {
-        className: 'sw-group-name', value: name, maxLength: MAX_GROUP_NAME,
-        placeholder: t('group.namePlaceholder'), 'aria-label': t('group.new'),
-        onChange: event => setName(event.target.value),
-        onKeyDown: event => {
-          if (event.key === 'Enter') {
-            event.preventDefault()
-            addGroup()
-          }
-        },
       }),
-      h('button', {
-        type: 'button', className: 'sw-text', disabled: !name.trim() || full, onClick: addGroup,
-      }, t('group.add'))),
+      h(IconButton, {
+        name: 'close', label: t('group.deleteNamed', { name: groupLabel(group) }),
+        disabled: group.id === DEFAULT_GROUP, onClick: () => setConfirming(group.id),
+      }))),
+      h('div', { className: 'sw-ticker-row' },
+        h('input', {
+          className: 'sw-group-name', value: name, maxLength: MAX_GROUP_NAME,
+          placeholder: t('group.new'), 'aria-label': t('group.new'),
+          onChange: event => setName(event.target.value),
+          onKeyDown: event => {
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              addGroup()
+            }
+          },
+        }),
+        h(IconButton, {
+          name: 'plus', label: t('group.add'),
+          disabled: !name.trim() || full, onClick: addGroup,
+        }))),
     target && h('p', { className: 'sw-section-note sw-group-confirm-line', role: 'alert' },
       h('span', null, t('group.deleteConfirm', { name: groupLabel(target), count: target.ids.length, target: groupLabel(groups[0]) })),
       h('button', { type: 'button', className: 'sw-text', onClick: () => setConfirming(null) }, t('action.cancel')),
@@ -517,8 +519,10 @@ function GroupsSection({ prefs, store }) {
           setNotice(t('group.deleted', { name: groupLabel(target) }))
         },
       }, t('group.deleteNamed', { name: groupLabel(target) }))),
+    full && h('p', { className: 'sw-section-note' }, t('error.groupLimit', { count: MAX_GROUPS })),
     notice && h('p', { className: 'sw-section-note', role: 'status' }, notice))
 }
+
 function SettingsView({ prefs, cached, stats, store, onDone }) {
   const [draft, setDraft] = React.useState('')
   const [transfer, setTransfer] = React.useState(null)
