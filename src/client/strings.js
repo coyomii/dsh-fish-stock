@@ -93,6 +93,7 @@ const zh = {
   'group.added': '已创建「{name}」',
   'group.deleted': '已删除「{name}」',
   'group.renameFailed': '重命名失败',
+  'group.remove': '删除',
   'group.empty': '这个分组还没有股票',
   'error.groupLimit': '分组最多 {count} 个',
 
@@ -289,6 +290,7 @@ const en = {
   'group.added': 'Created "{name}"',
   'group.deleted': 'Deleted "{name}"',
   'group.renameFailed': 'Rename failed',
+  'group.remove': 'Remove',
   'group.empty': 'No stocks in this group yet',
   'error.groupLimit': 'At most {count} groups',
 

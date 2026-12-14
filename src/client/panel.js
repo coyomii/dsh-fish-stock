@@ -458,7 +458,7 @@ function GroupsSection({ prefs, store }) {
 
   return h('section', { className: 'sw-section' },
     h('h4', null, t('group.manage')),
-    groups.map(group => h('div', { key: group.id + ':' + (group.name || ''), className: 'sw-setting sw-group-line' },
+    groups.map((group, index) => h('div', { key: group.id + ':' + (group.name || ''), className: 'sw-setting sw-group-line' },
       h('input', {
         className: 'sw-group-name', defaultValue: group.name || '', placeholder: t('group.default'),
         maxLength: MAX_GROUP_NAME, 'aria-label': t('group.rename'),
@@ -476,9 +476,21 @@ function GroupsSection({ prefs, store }) {
       }),
       h('small', { className: 'sw-group-line-count' }, t('group.countShort', { count: group.ids.length })),
       h('button', {
+        type: 'button', className: 'sw-group-move',
+        title: t('action.moveUp'), 'aria-label': t('action.moveUpNamed', { name: groupLabel(group) }),
+        disabled: group.id === DEFAULT_GROUP || index <= 1,
+        onClick: () => store.moveGroup(group.id, -1),
+      }, '↑'),
+      h('button', {
+        type: 'button', className: 'sw-group-move',
+        title: t('action.moveDown'), 'aria-label': t('action.moveDownNamed', { name: groupLabel(group) }),
+        disabled: index === 0 || index >= groups.length - 1,
+        onClick: () => store.moveGroup(group.id, 1),
+      }, '↓'),
+      h('button', {
         type: 'button', className: 'sw-text sw-danger',
         disabled: group.id === DEFAULT_GROUP, onClick: () => setConfirming(group.id),
-      }, t('group.delete')))),
+      }, t('group.remove')))),
     h('div', { className: 'sw-setting sw-group-line' },
       h('input', {
         className: 'sw-group-name', value: name, maxLength: MAX_GROUP_NAME,
