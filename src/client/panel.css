@@ -27,22 +27,17 @@
   font-size: 15px; line-height: 1;
 }
 .sw-group-more:hover { color: var(--sw-fg); background: var(--sw-paper); }
-.sw-group-line { gap: 6px; }
-.sw-group-move {
-  flex: none; width: 20px; height: 24px; padding: 0; border: 0; border-radius: 5px;
-  background: transparent; color: var(--sw-muted); font-size: 12px; line-height: 1;
+.sw-group-name {
+  flex: 1 1 auto; min-width: 0; height: 26px; padding: 0 6px;
+  border: 1px solid transparent; border-radius: 6px; background: transparent;
+  color: inherit; font-size: 12.5px;
 }
-.sw-group-move:not(:disabled):hover { color: var(--sw-fg); background: color-mix(in srgb, currentColor 8%, transparent); }
-.sw-group-move:disabled { opacity: .3; }.sw-group-name {
-  flex: 1 1 auto; min-width: 0; height: 28px; padding: 0 8px;
-  border: 1px solid var(--sw-line); border-radius: 7px; background: var(--sw-paper);
-  font-size: 12px;
-}
-.sw-group-line-count {
-  flex: none; font-size: 10.5px; color: var(--sw-muted);
-  white-space: nowrap; font-variant-numeric: tabular-nums;
-}
-.sw-group-confirm-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }.sw-strip-right {  right: 60px;  background: linear-gradient(to left, var(--dsw-alias-bg-base, #fff) 62%, transparent);}
+.sw-group-name::placeholder { color: var(--sw-muted); }
+.sw-group-name:hover { border-color: var(--sw-line); background: var(--sw-paper); }
+.sw-group-name:focus { border-color: var(--sw-accent); background: var(--sw-paper); outline: none; }
+.sw-group-line-count { flex: none; font-size: 10.5px; color: var(--sw-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sw-group-confirm-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sw-strip-right { right: 60px; background: linear-gradient(to left, var(--dsw-alias-bg-base, #fff) 62%, transparent); }
 .sw-group-pill {  flex: none;  display: inline-flex;  align-items: center;  gap: 4px;  height: 24px;  padding: 0 9px;  border-radius: 999px;  border: 1px solid var(--sw-line);  background: transparent;  color: var(--sw-muted);  font-size: 12px;  white-space: nowrap;}
 .sw-group-pill small { font-size: 10px;  opacity: .75;  font-variant-numeric: tabular-nums;}
 .sw-group-pill:hover { color: var(--sw-fg);  background: var(--sw-paper);}
