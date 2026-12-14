@@ -1,14 +1,16 @@
 import React from 'react'
 import { createPortal } from 'react-dom'
-import { compactCount, direction, displayPct, displayTime, displayValue, INTERVALS, MAX_GROUP_NAME, SEEDS, symbol } from '../shared/model.js'
+import { compactCount, direction, displayPct, displayTime, displayValue, INTERVALS, MAX_GROUP_NAME, MAX_GROUPS, SEEDS, symbol } from '../shared/model.js'
 import { displayClockSeconds, fullClock } from '../shared/time.js'
 import { DEFAULT_GROUP } from './state.js'
 import { eventCombo } from '../shared/shortcut.js'
 import { strings, t } from './strings.js'
+import { manualSortAction, moveItem, sortRows } from './sort.js'
 import { quoteStatus, quoteTimeLabel, sameSession, shouldFlash, statusKind, statusText, summarizeQuotes } from './view.js'
 import stylesheet from './panel.css'
 
 const h = React.createElement
+const groupLabel = group => group?.name || t('group.default')
 export const fullTime = fullClock
 const currency = id => id.startsWith('HK.') ? 'HKD' : 'CNY'
 const priceText = value => displayValue(value, { decimals: Number.isFinite(value) && Math.round(value * 100) !== value * 100 && Math.abs(value * 100 - Math.round(value * 100)) > 1e-6 ? 3 : 2 })
@@ -20,6 +22,8 @@ const icons = {
   search: 'M15.5 15.5l3 3M16 9a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
   close: 'm5 5 10 10M15 5 5 15',
   check: 'm4 10 4 4 8-8',
+  sort: 'M4 6h8M4 10h6M4 14h4M15 5v10m0 0 2-2m-2 2-2-2',
+  back: 'M12 5 7 10l5 5',
   up: 'M10 16V4M10 4l4 4M10 4 6 8',
   down: 'M10 4v12M10 16l4-4M10 16l-4-4',
 }
@@ -63,7 +67,7 @@ export function useFlash(value) {
 }
 
 /** Context menu shared by a row's right-click and the detail's more button. */
-function Menu({ x, y, items, onClose }) {
+function Menu({ x, y, items, onClose, anchor }) {
   const root = React.useRef(null)
   const [point, setPoint] = React.useState({ left: x, top: y })
   React.useLayoutEffect(() => {
@@ -77,7 +81,11 @@ function Menu({ x, y, items, onClose }) {
     node.querySelector('[role="menuitem"]:not([disabled])')?.focus({ preventScroll: true })
   }, [x, y])
   React.useEffect(() => {
-    const outside = event => { if (!root.current?.contains(event.target)) onClose('outside') }
+    const outside = event => {
+      if (root.current?.contains(event.target)) return
+      if (anchor?.contains(event.target)) return
+      onClose('outside')
+    }
     const keys = event => {
       if (event.key === 'Escape') {
         event.stopPropagation()
@@ -99,7 +107,7 @@ function Menu({ x, y, items, onClose }) {
       document.removeEventListener('keydown', keys, true)
       window.removeEventListener('resize', dismiss)
     }
-  }, [onClose])
+  }, [onClose, anchor])
   return createPortal(h('div', {
     className: 'sw-menu', role: 'menu', ref: root,
     style: { left: point.left + 'px', top: point.top + 'px' },
@@ -116,6 +124,87 @@ function Menu({ x, y, items, onClose }) {
  * Actions shared by a row's context menu and the sheet's more menu: pin the row,
  * reorder the list, reorder the pinned ticker (only when pinned) and remove.
  */
+/**
+ * Sort picker: one row per dimension, with ↓/↑ arrows that pick the direction
+ * directly. `anchor` is the trigger button, so clicking it again closes the
+ * menu instead of the outside handler swallowing the pointerdown and the click
+ * reopening it.
+ */
+function SortMenu({ x, y, anchor, sort, editing, canEdit, onSelect, onSave, onClose }) {
+  const root = React.useRef(null)
+  const [point, setPoint] = React.useState({ left: x, top: y })
+  React.useLayoutEffect(() => {
+    const node = root.current
+    if (!node) return
+    const box = node.getBoundingClientRect()
+    setPoint({
+      left: Math.max(6, Math.min(x, window.innerWidth - box.width - 6)),
+      top: Math.max(6, Math.min(y, window.innerHeight - box.height - 6)),
+    })
+    node.querySelector('[role="menuitem"]:not([disabled])')?.focus({ preventScroll: true })
+  }, [x, y])
+  React.useEffect(() => {
+    const outside = event => {
+      if (root.current?.contains(event.target)) return
+      if (anchor?.contains(event.target)) return
+      onClose('outside')
+    }
+    const keys = event => {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      onClose('escape')
+    }
+    const dismiss = () => onClose('outside')
+    document.addEventListener('pointerdown', outside, true)
+    document.addEventListener('keydown', keys, true)
+    window.addEventListener('resize', dismiss)
+    return () => {
+      document.removeEventListener('pointerdown', outside, true)
+      document.removeEventListener('keydown', keys, true)
+      window.removeEventListener('resize', dismiss)
+    }
+  }, [onClose, anchor])
+  const dimensions = [
+    { key: 'manual', label: t('sort.manual'), mode: 'manual', directions: null },
+    { key: 'added', label: t('sort.addedShort'), mode: 'added', directions: { desc: 'added', asc: 'addedAsc' } },
+    { key: 'name', label: t('sort.nameShort'), mode: 'name', directions: { desc: 'nameDesc', asc: 'name' } },
+    { key: 'change', label: t('sort.changeShort'), mode: 'rise', directions: { desc: 'rise', asc: 'fall' } },
+  ]
+  const isActive = dimension => dimension.directions
+    ? Object.values(dimension.directions).includes(sort)
+    : sort === 'manual'
+  return createPortal(h('div', {
+    className: 'sw-menu sw-sort-menu', role: 'menu', ref: root,
+    style: { left: point.left + 'px', top: point.top + 'px' },
+  },
+  editing && h('div', { className: 'sw-sort-hint' }, t('order.editing')),
+  dimensions.map(dimension => h('div', {
+    key: dimension.key, className: 'sw-sort-row',
+    'data-active': isActive(dimension) || undefined,
+  },
+  h('button', {
+    type: 'button', role: 'menuitem', className: 'sw-sort-label',
+    title: dimension.key === 'manual' && sort === 'manual' && !editing ? t('order.editHint') : undefined,
+    disabled: (editing && dimension.key !== 'manual') || (dimension.key === 'manual' && sort === 'manual' && !editing && !canEdit) || undefined,
+    onClick: () => { onSelect(dimension.mode); onClose('action') },
+  }, (isActive(dimension) ? '✓ ' : '') + dimension.label),
+  dimension.directions && !editing && h('button', {
+    type: 'button', className: 'sw-sort-dir', 'aria-label': t('sort.descToggle'),
+    'data-on': sort === dimension.directions.desc || undefined,
+    onClick: () => { onSelect(dimension.directions.desc); onClose('action') },
+  }, '↓'),
+  dimension.directions && !editing && h('button', {
+    type: 'button', className: 'sw-sort-dir', 'aria-label': t('sort.ascToggle'),
+    'data-on': sort === dimension.directions.asc || undefined,
+    onClick: () => { onSelect(dimension.directions.asc); onClose('action') },
+  }, '↑'))),
+  h('div', { className: 'sw-menu-sep', role: 'separator' }),
+  h('button', {
+    type: 'button', role: 'menuitem', className: 'sw-menu-item',
+    disabled: sort === 'manual' || editing || undefined,
+    onClick: () => { onSave(); onClose('action') },
+  }, t('sort.save'))), document.body)
+}
 function rowActions({ row, pinned, position, length, tickerIndex, tickerLength, onTicker, groupCount, memberships, store, onRemove, onRemoveAll, onMoveTo }) {
   const actions = [
     {
@@ -149,7 +238,7 @@ function rowActions({ row, pinned, position, length, tickerIndex, tickerLength, 
   return actions
 }
 
-const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, detailId, menuOpen, onSelect, onContext, onMore, localeVersion }) {
+const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, pinned, editing, locked, dragging, detailId, menuOpen, onSelect, onContext, onMore, onDragDown, localeVersion }) {
   const flash = useFlash(quote?.last)
   const now = Date.now()
   const currentSession = quote ? sameSession(quote.quoteAt, now) : false
@@ -161,22 +250,31 @@ const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, de
     : undefined
   return h('li', {
     className: 'sw-row', 'data-symbol': row.id,
-    'data-selected': selected || undefined, 'data-flash': flash || undefined,
+    'data-selected': selected || undefined, 'data-pinned': pinned || undefined, 'data-flash': flash || undefined,
+    'data-editing': editing || undefined, 'data-locked': locked || undefined, 'data-dragging': dragging || undefined,
   },
+  editing && h('button', {
+    type: 'button', className: 'sw-drag-handle', tabIndex: -1,
+    title: t('order.editing'), 'aria-label': t('order.editing'),
+    disabled: locked || undefined,
+    onPointerDown: event => { if (!locked) onDragDown(row, event) },
+  }, '⋮⋮'),
   h('button', {
     type: 'button', className: 'sw-quote', 'aria-current': selected || undefined, 'aria-label': name,
     'aria-expanded': selected, 'aria-controls': selected ? detailId : undefined,
-    onClick: () => onSelect(row.id),
-    onContextMenu: event => { event.preventDefault(); event.stopPropagation(); onContext(row, event) },
+    onClick: () => { if (!editing) onSelect(row.id) },
+    onContextMenu: event => { event.preventDefault(); event.stopPropagation(); if (!editing) onContext(row, event) },
   },
   h('span', { className: 'sw-identity' },
     h('span', { className: 'sw-name', title: name }, name),
-    h('span', { className: 'sw-code' }, row.market + ' ' + row.code, h(StatusBadge, { token: status }))),
+    h('span', { className: 'sw-code' },
+      h('span', { className: 'sw-code-text' }, row.market + ' ' + row.code),
+      h(StatusBadge, { token: status }))),
   h('span', { className: 'sw-price' }, priceText(quote?.last)),
   h('span', { className: 'sw-move', 'data-side': direction(currentSession ? quote?.changePct : null), title: previousSession },
     h('span', { className: 'sw-move-pct' }, pctText),
     h('span', { className: 'sw-move-amount' }, amountText))),
-  h('button', {
+  !editing && h('button', {
     type: 'button', className: 'sw-row-actions', 'aria-haspopup': 'menu', 'aria-expanded': menuOpen || undefined,
     title: t('action.more'), 'aria-label': t('action.more'),
     onClick: event => { event.stopPropagation(); onMore(row, event.currentTarget) },
@@ -184,30 +282,15 @@ const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, de
 }, (previous, next) => previous.quote === next.quote
   && previous.status === next.status
   && previous.selected === next.selected
+  && previous.pinned === next.pinned
+  && previous.editing === next.editing
+  && previous.locked === next.locked
+  && previous.dragging === next.dragging
   && previous.menuOpen === next.menuOpen
   && previous.row === next.row
   && previous.onContext === next.onContext
   && previous.onMore === next.onMore
   && previous.localeVersion === next.localeVersion)
-
-function BreadthSummary({ breadth }) {
-  const total = breadth.up + breadth.down + breadth.flat
-  const counts = [
-    ['up', t('summary.up', { count: breadth.up })],
-    ['down', t('summary.down', { count: breadth.down })],
-    ...(breadth.flat > 0 ? [['flat', t('summary.flat', { count: breadth.flat })]] : []),
-  ]
-  return h('div', { className: 'sw-summary' },
-    h('div', { className: 'sw-summary-head' },
-      h('span', { className: 'sw-summary-title' }, t('summary.title')),
-      h('span', { className: 'sw-summary-counts', 'aria-label': t('summary.label', breadth) },
-        total === 0 ? t('summary.empty')
-          : counts.map(([side, label], index) => h('span', { key: side, 'data-side': side }, (index > 0 ? ' · ' : '') + label)))),
-    h('div', { className: 'sw-summary-bar', role: 'img', 'aria-label': t('summary.label', breadth) },
-      total === 0
-        ? h('span', { 'data-side': 'empty', style: { flexGrow: 1 } })
-        : counts.map(([side]) => h('span', { key: side, 'data-side': side, style: { flexGrow: breadth[side] } }))))
-}
 
 /** Bottom sheet: the selected stock's facts, pinned in place under the list. */
 function Detail({
@@ -267,7 +350,7 @@ function Detail({
         h('div', { className: 'sw-more-wrap' },
           h('button', {
             type: 'button', className: 'sw-more', ref: more, 'aria-haspopup': 'menu', 'aria-expanded': Boolean(menuAt),
-            title: t('action.more'), 'aria-label': t('action.more'), onClick: openMenu,
+            title: t('action.more'), 'aria-label': t('action.more'), onClick: () => { if (menuAt) closeMenu('escape'); else openMenu() },
           }, '⋯')),
         h('button', {
           type: 'button', className: 'sw-close',
@@ -292,7 +375,7 @@ function Detail({
       h('p', { title: t('row.timeTitle', { time: fullTime(quote?.fetchedAt) }) },
         t('row.fetched', { time: quoteTimeLabel(quote?.fetchedAt) }))),
     menuAt && h(Menu, {
-      x: menuAt.x, y: menuAt.y,
+      x: menuAt.x, y: menuAt.y, anchor: more.current,
       items: rowActions({
         row, pinned, position, length, tickerIndex, tickerLength, onTicker, groupCount, memberships, store,
         onRemove: () => onRequestRemove('group'),
@@ -347,6 +430,83 @@ function ShortcutField({ label, hint, value, onChange }) {
     }, t('settings.shortcut.clear')))
 }
 
+/** Group management in settings: rename in place, delete with confirmation, add new. */
+function GroupsSection({ prefs, store }) {
+  const [name, setName] = React.useState('')
+  const [confirming, setConfirming] = React.useState(null)
+  const [notice, setNotice] = React.useState(null)
+  const groups = prefs.groups
+  const full = groups.length >= MAX_GROUPS
+  const target = groups.find(group => group.id === confirming) ?? null
+
+  function addGroup() {
+    if (!name.trim()) return
+    const created = store.createGroup(name)
+    if (!created) {
+      setNotice(t('error.groupLimit', { count: MAX_GROUPS }))
+      return
+    }
+    setName('')
+    setNotice(t('group.added', { name: created.name }))
+  }
+
+  function rename(group, value) {
+    const clean = value.trim()
+    if (!clean || clean === (group.name || '')) return
+    if (!store.renameGroup(group.id, clean)) setNotice(t('group.renameFailed'))
+  }
+
+  return h('section', { className: 'sw-section' },
+    h('h4', null, t('group.manage')),
+    groups.map(group => h('div', { key: group.id + ':' + (group.name || ''), className: 'sw-setting sw-group-line' },
+      h('input', {
+        className: 'sw-group-name', defaultValue: group.name || '', placeholder: t('group.default'),
+        maxLength: MAX_GROUP_NAME, 'aria-label': t('group.rename'),
+        onBlur: event => rename(group, event.target.value),
+        onKeyDown: event => {
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            event.currentTarget.blur()
+          } else if (event.key === 'Escape') {
+            event.stopPropagation()
+            event.currentTarget.value = group.name || ''
+            event.currentTarget.blur()
+          }
+        },
+      }),
+      h('small', { className: 'sw-group-line-count' }, t('group.countShort', { count: group.ids.length })),
+      h('button', {
+        type: 'button', className: 'sw-text sw-danger',
+        disabled: group.id === DEFAULT_GROUP, onClick: () => setConfirming(group.id),
+      }, t('group.delete')))),
+    h('div', { className: 'sw-setting sw-group-line' },
+      h('input', {
+        className: 'sw-group-name', value: name, maxLength: MAX_GROUP_NAME,
+        placeholder: t('group.namePlaceholder'), 'aria-label': t('group.new'),
+        onChange: event => setName(event.target.value),
+        onKeyDown: event => {
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            addGroup()
+          }
+        },
+      }),
+      h('button', {
+        type: 'button', className: 'sw-text', disabled: !name.trim() || full, onClick: addGroup,
+      }, t('group.add'))),
+    target && h('p', { className: 'sw-section-note sw-group-confirm-line', role: 'alert' },
+      h('span', null, t('group.deleteConfirm', { name: groupLabel(target), count: target.ids.length, target: groupLabel(groups[0]) })),
+      h('button', { type: 'button', className: 'sw-text', onClick: () => setConfirming(null) }, t('action.cancel')),
+      h('button', {
+        type: 'button', className: 'sw-text sw-danger',
+        onClick: () => {
+          store.removeGroup(target.id)
+          setConfirming(null)
+          setNotice(t('group.deleted', { name: groupLabel(target) }))
+        },
+      }, t('group.deleteNamed', { name: groupLabel(target) }))),
+    notice && h('p', { className: 'sw-section-note', role: 'status' }, notice))
+}
 function SettingsView({ prefs, cached, stats, store, onDone }) {
   const [draft, setDraft] = React.useState('')
   const [transfer, setTransfer] = React.useState(null)
@@ -373,8 +533,11 @@ function SettingsView({ prefs, cached, stats, store, onDone }) {
 
   return h('div', { className: 'sw-settings-view' },
     h('div', { className: 'sw-settings-head' },
+      h(IconButton, { name: 'back', label: t('action.back'), onClick: onDone }),
       h('h3', null, t('settings.title')),
+      h('div', { className: 'sw-spacer' }),
       h('button', { type: 'button', className: 'sw-text sw-settings-done', onClick: onDone }, t('settings.done'))),
+    h(GroupsSection, { prefs, store }),
     h('section', { className: 'sw-section' },
       h('h4', null, t('settings.quote')),
       h('div', { className: 'sw-setting' },
@@ -424,8 +587,10 @@ function SettingsView({ prefs, cached, stats, store, onDone }) {
 }
 
 export function createPanel({ store, api, refresh, watchPanel }) {
-  return function Panel({ useTabInfo }) {
-    const { tab } = useTabInfo()
+  return function Panel({ useTabInfo, tabInfo }) {
+    // DSH 0.3 injects the tab hook as `tabInfo`; 0.2 named it `useTabInfo`.
+    const useTab = tabInfo ?? useTabInfo ?? (() => ({}))
+    const { tab = {} } = useTab()
     const state = React.useSyncExternalStore(store.subscribe, store.get)
     const localeVersion = React.useSyncExternalStore(strings.subscribe, strings.version)
     const [searching, setSearching] = React.useState(false)
@@ -441,10 +606,21 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const [lookup, setLookup] = React.useState({ key: '', matches: [], issue: null })
     const [finding, setFinding] = React.useState(false)
     const [sort, setSort] = React.useState('manual')
+    const [sortMenu, setSortMenu] = React.useState(null)
+    const [editing, setEditing] = React.useState(false)
+    const [draftOrder, setDraftOrder] = React.useState([])
+    const [dragId, setDragId] = React.useState(null)
+    const [hint, setHint] = React.useState(null)
+    const dragRef = React.useRef(null)
+    const hintTimer = React.useRef(null)
+    const [stripEdges, setStripEdges] = React.useState({ left: false, right: false })
     const queryRef = React.useRef(null)
+    const stripRef = React.useRef(null)
     const listRef = React.useRef(null)
     const searchRef = React.useRef(null)
     const panelRef = React.useRef(null)
+    const breadthRef = React.useRef(null)
+    const [popTop, setPopTop] = React.useState(null)
     const scrollByGroup = React.useRef(new Map())
     const { prefs, cached, live, issues, loading, lastChecked, error, stats, recents } = state
 
@@ -502,15 +678,10 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const rowsById = new Map(prefs.rows.map(row => [row.id, row]))
     const baseRows = activeGroup.ids.map(id => rowsById.get(id)).filter(Boolean)
     const position = new Map(activeGroup.ids.map((id, index) => [id, index]))
-    const rows = [...baseRows].sort((a, b) => {
-      const pinned = Number(b.id === prefs.pinned) - Number(a.id === prefs.pinned)
-      if (pinned || sort === 'manual') return pinned
-      const aPct = cached[a.id]?.changePct
-      const bPct = cached[b.id]?.changePct
-      if (aPct == null || bPct == null) return Number(aPct == null) - Number(bPct == null)
-      return sort === 'rise' ? bPct - aPct : aPct - bPct
-    })
-    const groupName = group => group?.name || t('group.default')
+    const rowIndex = new Map(prefs.rows.map((row, position) => [row.id, position]))
+    const rows = sortRows(baseRows, { sort, cached, pinned: prefs.pinned, order: rowIndex })
+    const displayRows = editing ? draftOrder.map(id => rowsById.get(id)).filter(Boolean) : rows
+    const groupName = groupLabel
     const breadth = summarizeQuotes(rows, cached)
     const selectedRow = rows.find(row => row.id === selected) ?? null
 
@@ -595,7 +766,6 @@ export function createPanel({ store, api, refresh, watchPanel }) {
           if (event.key === 'Enter') { event.preventDefault(); commitGroupDraft() }
           else if (event.key === 'Escape') { event.stopPropagation(); setGroupDraft(null) }
         },
-        onBlur: () => setGroupDraft(null),
       })
     }
 
@@ -605,11 +775,133 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       wrap.scrollTop = scrollByGroup.current.get(activeGroup.id) ?? 0
     }, [activeGroup.id])
 
+    const saveCustomOrder = React.useCallback(() => {
+      store.setGroupOrder(rows.map(row => row.id))
+      setSort('manual')
+    }, [rows, store])
+    const openSortMenu = React.useCallback(element => {
+      const box = element?.getBoundingClientRect?.()
+      setSortMenu(box ? { x: Math.max(6, box.right - 170), y: box.bottom + 4, anchor: element } : { x: 120, y: 70, anchor: null })
+    }, [])
+
+    const showHint = React.useCallback(text => {
+      setHint(text)
+      clearTimeout(hintTimer.current)
+      hintTimer.current = setTimeout(() => setHint(null), 4000)
+    }, [])
+    const beginOrderEdit = React.useCallback(() => {
+      setHint(null)
+      const pinnedId = prefs.pinned
+      const ids = activeGroup.ids.filter(id => id !== pinnedId)
+      setDraftOrder(pinnedId && activeGroup.ids.includes(pinnedId) ? [pinnedId, ...ids] : [...activeGroup.ids])
+      setSort('manual')
+      setEditing(true)
+    }, [activeGroup, prefs.pinned])
+
+    const cancelOrderEdit = React.useCallback(() => {
+      dragRef.current = null
+      setDragId(null)
+      setEditing(false)
+    }, [])
+
+    const saveOrderEdit = React.useCallback(() => {
+      dragRef.current = null
+      setDragId(null)
+      store.setGroupOrder(draftOrder)
+      setEditing(false)
+    }, [draftOrder, store])
+
+    const startDrag = React.useCallback((row, event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      dragRef.current = { id: row.id, pointerId: event.pointerId }
+      setDragId(row.id)
+      event.currentTarget.setPointerCapture?.(event.pointerId)
+    }, [])
+
+    const moveDrag = React.useCallback(event => {
+      const drag = dragRef.current
+      const list = listRef.current
+      if (!drag || !list) return
+      const nodes = [...list.querySelectorAll('.sw-row')]
+      const target = nodes.findIndex(node => {
+        const rect = node.getBoundingClientRect()
+        return event.clientY < rect.top + rect.height / 2
+      })
+      const index = target === -1 ? nodes.length - 1 : target
+      setDraftOrder(current => {
+        const from = current.indexOf(drag.id)
+        const floor = prefs.pinned && current[0] === prefs.pinned ? 1 : 0
+        const to = Math.max(floor, Math.min(index, current.length - 1))
+        return from === -1 || from === to ? current : moveItem(current, from, to)
+      })
+    }, [prefs.pinned])
+
+    const endDrag = React.useCallback(() => {
+      dragRef.current = null
+      setDragId(null)
+    }, [])
+
+    React.useEffect(() => () => clearTimeout(hintTimer.current), [])
+    React.useEffect(() => {
+      if (!editing) return
+      cancelOrderEdit()
+    }, [showSettings, searching, activeGroup.id])
+    React.useEffect(() => {
+      if (!editing) return
+      const onKey = event => {
+        if (event.key !== 'Escape') return
+        event.stopPropagation()
+        cancelOrderEdit()
+      }
+      document.addEventListener('keydown', onKey, true)
+      window.addEventListener('pointerup', endDrag)
+      window.addEventListener('pointercancel', endDrag)
+      return () => {
+        document.removeEventListener('keydown', onKey, true)
+        window.removeEventListener('pointerup', endDrag)
+        window.removeEventListener('pointercancel', endDrag)
+      }
+    }, [editing, cancelOrderEdit, endDrag])
+    React.useLayoutEffect(() => {
+      if (!searching) return
+      const panel = panelRef.current
+      const row = breadthRef.current
+      if (!panel || !row) return
+      setPopTop(row.getBoundingClientRect().bottom - panel.getBoundingClientRect().top + 4)
+    }, [searching, Boolean(groupDraft), Boolean(groupDelete), groups.length])
+    const updateStripEdges = React.useCallback(() => {
+      const node = stripRef.current
+      if (!node) return
+      const left = node.scrollLeft > 1
+      const right = node.scrollLeft + node.clientWidth < node.scrollWidth - 1
+      setStripEdges(current => (current.left === left && current.right === right ? current : { left, right }))
+    }, [])
+
+    const scrollStrip = React.useCallback(direction => {
+      stripRef.current?.scrollBy({ left: direction * 96, behavior: 'smooth' })
+    }, [])
+
+    React.useLayoutEffect(() => { updateStripEdges() })
+    React.useEffect(() => {
+      const node = stripRef.current
+      if (!node || typeof ResizeObserver === 'undefined') return
+      const observer = new ResizeObserver(updateStripEdges)
+      observer.observe(node)
+      return () => observer.disconnect()
+    }, [updateStripEdges])
+    React.useEffect(() => {
+      stripRef.current?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }, [activeGroup.id])
     const openRowMenu = React.useCallback((row, event) => {
       setRowMenu({ rowId: row.id, x: event.clientX, y: event.clientY, trigger: event.currentTarget })
     }, [])
 
     const openRowMenuAt = React.useCallback((row, element) => {
+      if (rowMenu?.rowId === row.id) {
+        setRowMenu(null)
+        return
+      }
       const box = element?.getBoundingClientRect?.()
       setRowMenu({
         rowId: row.id,
@@ -617,7 +909,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
         y: box ? box.bottom + 4 : 160,
         trigger: element ?? null,
       })
-    }, [])
+    }, [rowMenu])
 
     const closeRowMenu = React.useCallback(reason => {
       const trigger = rowMenu?.trigger
@@ -631,61 +923,81 @@ export function createPanel({ store, api, refresh, watchPanel }) {
 
     return h('section', { className: 'sw-panel', 'data-stock-watch': '', 'data-up-color': prefs.settings.upColor, 'aria-label': t('panel.label'), ref: panelRef },
       h('style', null, stylesheet),
-      h('label', { className: 'sw-search-row' },
-        icon('search'),
-        h('input', {
-          type: 'search', className: 'sw-search-field', 'data-search-field': '',
-          autoComplete: 'off', maxLength: 48, placeholder: t('search.placeholder'), 'aria-label': t('search.label'),
-          value: query, ref: queryRef,
-          onFocus: () => setSearching(true),
-          onChange: event => { setQuery(event.target.value); setSearching(true) },
-          onKeyDown: event => {
-            if (event.key === 'Escape') { event.stopPropagation(); closeSearch() }
-            else if (event.key === 'Enter') {
-              event.preventDefault()
-              const first = [...candidates.values()].find(row => !watched.has(row.id))
-              if (first) add(first)
-            }
-          },
-        })),
-      h('div', { className: 'sw-toolbar' },
-        h('label', { className: 'sw-sort' },
-          h('span', { className: 'sw-sr' }, t('sort.label')),
-          h('select', { value: sort, onChange: e => setSort(e.target.value) },
-            h('option', { value: 'manual' }, t('sort.manual')),
-            h('option', { value: 'rise' }, t('sort.rise')),
-            h('option', { value: 'fall' }, t('sort.fall')))),
-        h('div', { className: 'sw-tools' },
-          h(IconButton, { name: 'refresh', label: t('action.refresh'), disabled: loading || !rows.length, onClick: () => void refresh() }),
-          h(IconButton, { name: 'settings', label: t('action.settings'), active: showSettings, 'aria-expanded': showSettings, onClick: () => { setSearching(false); setShowSettings(!showSettings) } }))),
       showSettings
         ? h('div', { className: 'sw-settings-scroll' }, h(SettingsView, { prefs, cached, stats, store, onDone: () => setShowSettings(false) }))
         : h(React.Fragment, null,
-          h('div', { className: 'sw-groups', 'aria-label': t('group.new') },
-            groups.map(group => groupDraft?.id === group.id
-              ? h('span', { key: group.id, className: 'sw-group-edit' }, groupInput())
-              : h('button', {
-                key: group.id, type: 'button', className: 'sw-group',
+          searching
+            ? h('div', { className: 'sw-toolbar sw-toolbar-search' },
+              icon('search'),
+              h('input', {
+                type: 'search', className: 'sw-search-field', 'data-search-field': '',
+                autoComplete: 'off', maxLength: 48, placeholder: t('search.placeholder'), 'aria-label': t('search.label'),
+                value: query, ref: queryRef,
+                onChange: event => setQuery(event.target.value),
+                onKeyDown: event => {
+                  if (event.key === 'Escape') { event.stopPropagation(); closeSearch() }
+                  else if (event.key === 'Enter') {
+                    event.preventDefault()
+                    const first = [...candidates.values()].find(row => !watched.has(row.id))
+                    if (first) add(first)
+                  }
+                },
+              }),
+              h(IconButton, { name: 'close', label: t('action.closeSearch'), onClick: closeSearch }))
+            : h('div', { className: 'sw-toolbar' },
+              h(IconButton, { name: 'search', label: t('action.search'), onClick: () => { setShowSettings(false); setSearching(true) } }),
+              h('div', { className: 'sw-spacer' }),
+              h(IconButton, { name: 'sort', label: t('sort.label'), active: sort !== 'manual' || editing, 'aria-expanded': Boolean(sortMenu), onClick: event => { if (sortMenu) setSortMenu(null); else openSortMenu(event.currentTarget) } }),
+              h(IconButton, { name: 'refresh', label: t('action.refresh'), disabled: loading || !rows.length, onClick: () => void refresh() }),
+              h(IconButton, { name: 'settings', label: t('action.settings'), active: showSettings, 'aria-expanded': showSettings, onClick: () => { setSearching(false); setShowSettings(!showSettings) } })),
+          h('div', { className: 'sw-group-wrap' },
+            h('div', { className: 'sw-group-tabs', ref: stripRef, onScroll: updateStripEdges },
+              groups.map(group => h('button', {
+                key: group.id, type: 'button', className: 'sw-group-pill',
                 'data-active': group.id === activeGroup.id || undefined,
                 title: t('group.count', { name: groupName(group), count: group.ids.length }),
                 onClick: () => switchGroup(group.id),
                 onContextMenu: event => { event.preventDefault(); setGroupMenu({ id: group.id, x: event.clientX, y: event.clientY }) },
-              }, h('span', { className: 'sw-group-name' }, groupName(group)), h('small', null, group.ids.length))),
-            groupDraft && !groupDraft.id
-              ? h('span', { className: 'sw-group-edit' }, groupInput())
-              : h('button', {
-                type: 'button', className: 'sw-group sw-group-add',
-                title: t('group.new'), 'aria-label': t('group.new'), onClick: () => startCreate(),
-              }, '+')),
-          h('div', { className: 'sw-groups-select' },
-            h('select', {
-              value: activeGroup.id, 'aria-label': t('group.new'),
-              onChange: event => switchGroup(event.target.value),
-            }, groups.map(group => h('option', { key: group.id, value: group.id }, groupName(group) + ' (' + group.ids.length + ')'))),
+              }, h('span', null, groupName(group)), h('small', null, group.ids.length)))),
+            stripEdges.left && h('button', {
+              type: 'button', className: 'sw-strip-arrow sw-strip-left',
+              'aria-label': t('group.scrollBack'), onClick: () => scrollStrip(-1),
+            }, '‹'),
+            stripEdges.right && h('button', {
+              type: 'button', className: 'sw-strip-arrow sw-strip-right',
+              'aria-label': t('group.scrollForward'), onClick: () => scrollStrip(1),
+            }, '›'),
             h('button', {
               type: 'button', className: 'sw-group-add',
               title: t('group.new'), 'aria-label': t('group.new'), onClick: () => startCreate(),
-            }, '+')),
+            }, icon('plus')),
+            h('button', {
+              type: 'button', className: 'sw-group-more',
+              title: t('group.manage'), 'aria-label': t('group.manage'),
+              onClick: () => { setSearching(false); setShowSettings(true) },
+            }, '⋯')),
+          h('div', { className: 'sw-breadth-row', ref: breadthRef },
+            h('div', {
+              className: 'sw-breadth', role: 'img',
+              'aria-label': t('summary.label', breadth), title: t('summary.label', breadth),
+            },
+              breadth.up + breadth.down + breadth.flat === 0
+                ? h('span', { 'data-side': 'empty', style: { flexGrow: 1 } })
+                : [
+                  breadth.up > 0 && h('span', { key: 'up', 'data-side': 'up', style: { flexGrow: breadth.up } }),
+                  breadth.down > 0 && h('span', { key: 'down', 'data-side': 'down', style: { flexGrow: breadth.down } }),
+                  breadth.flat > 0 && h('span', { key: 'flat', 'data-side': 'flat', style: { flexGrow: breadth.flat } }),
+                ].filter(Boolean)),
+            h('span', { className: 'sw-breadth-counts', 'aria-live': 'polite' },
+              h('span', { 'data-side': 'up' }, t('summary.up', { count: breadth.up })),
+              ' · ',
+              h('span', { 'data-side': 'down' }, t('summary.down', { count: breadth.down })),
+              breadth.flat > 0 ? ' · ' : null,
+              breadth.flat > 0 ? h('span', { 'data-side': 'flat' }, t('summary.flat', { count: breadth.flat })) : null)),
+          groupDraft && h('div', { className: 'sw-group-edit-row' },
+            groupInput(),
+            h('button', { type: 'button', className: 'sw-group-ok', onClick: () => commitGroupDraft() }, t('action.confirm')),
+            h('button', { type: 'button', className: 'sw-text', onClick: () => setGroupDraft(null) }, t('action.cancel'))),
           groupDelete && (() => {
             const target = groups.find(group => group.id === groupDelete)
             if (!target) return null
@@ -699,6 +1011,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
           })(),
           searching && h('div', {
             className: 'sw-search-pop', role: 'dialog', 'aria-label': t('search.label'), ref: searchRef,
+              style: { top: (popTop ?? 92) + 'px' },
           },
           h('p', { className: 'sw-search-hint' }, t('group.addTo', { name: groupName(activeGroup) })),
           waiting && h('p', { className: 'sw-message', role: 'status' }, t('search.waiting')),
@@ -725,21 +1038,41 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 watchedItem ? h('small', { className: 'sw-recent-tag' }, t('search.added')) : icon('plus')))
               }))
               : h('p', { className: 'sw-message' }, t('search.recentEmpty')))),
-          h(BreadthSummary, { breadth }),
           rows.length > 0 && h('div', { className: 'sw-columns' },
-            h('span', null, t('columns.name')), h('span', null, t('columns.price')), h('span', null, t('columns.change'))),
+            h('button', {
+              type: 'button', className: 'sw-col', disabled: editing || undefined,
+              'data-active': sort === 'name' || sort === 'nameDesc' || undefined,
+              title: sort === 'name' ? t('sort.byNameDesc') : t('sort.byName'),
+              onClick: () => setSort(sort === 'name' ? 'nameDesc' : 'name'),
+            }, t('columns.name'),
+              sort === 'name' ? h('span', { className: 'sw-col-caret' }, '↑')
+                : sort === 'nameDesc' ? h('span', { className: 'sw-col-caret' }, '↓') : null),
+            h('span', null, t('columns.price')),
+            h('button', {
+              type: 'button', className: 'sw-col sw-col-end', disabled: editing || undefined,
+              'data-active': sort === 'rise' || sort === 'fall' || undefined,
+              title: sort === 'rise' ? t('sort.byFall') : t('sort.byRise'),
+              onClick: () => setSort(sort === 'rise' ? 'fall' : 'rise'),
+            }, t('columns.change'),
+              sort === 'rise' ? h('span', { className: 'sw-col-caret' }, '▾')
+                : sort === 'fall' ? h('span', { className: 'sw-col-caret' }, '▴') : null)),
           h('div', {
             className: 'sw-list-wrap', ref: listRef,
+            onPointerMove: editing ? moveDrag : undefined,
+            onPointerUp: editing ? endDrag : undefined,
+            onPointerCancel: editing ? endDrag : undefined,
             onScroll: () => {
               if (rowMenu) setRowMenu(null)
               if (listRef.current) scrollByGroup.current.set(activeGroup.id, listRef.current.scrollTop)
             },
           },
-            rows.length > 0
-              ? h('ul', { className: 'sw-list', 'aria-label': t('list.label') }, rows.map(row => h(QuoteRow, {
+            displayRows.length > 0
+              ? h('ul', { className: 'sw-list', 'aria-label': t('list.label') }, displayRows.map(row => h(QuoteRow, {
                 key: row.id, row, quote: cached[row.id],
                 status: quoteStatus(row, cached[row.id], live[row.id], lastChecked ?? Date.now(), prefs.settings.interval),
-                selected: row.id === selected,
+                selected: !editing && row.id === selected,
+                pinned: row.id === prefs.pinned,
+                editing, locked: row.id === prefs.pinned, dragging: dragId === row.id, onDragDown: startDrag,
                 detailId: 'sw-detail-' + row.id,
                 menuOpen: rowMenu?.rowId === row.id,
                 onSelect: id => { setSelected(id); setPendingRemove(null) },
@@ -754,13 +1087,19 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 h('div', { className: 'sw-seeds' }, SEEDS.map(row => h('button', {
                   key: row.id, className: 'sw-pick', type: 'button', onClick: () => add(row),
                 }, h('span', null, row.name), icon('plus')))))),
-          h('div', { className: 'sw-foot', role: 'status', 'data-tone': footerTone },
-            h('span', null, t('group.count', { name: groupName(activeGroup), count: rows.length })),
-            h('span', { title: failure?.detail || error || undefined },
-              loading ? t('foot.loading')
-                : issue ? sourceName(issue.provider) + ' · ' + reasonText(issue.code)
-                  : error || t('foot.checked', { time: lastChecked ? displayClockSeconds(lastChecked) : '—' }))),
-          selectedRow && h(Detail, {
+          editing
+            ? h('div', { className: 'sw-foot sw-foot-edit', role: 'status' },
+              h('span', null, t('order.editing')),
+              h('div', { className: 'sw-foot-actions' },
+                h('button', { type: 'button', className: 'sw-text', onClick: cancelOrderEdit }, t('action.cancel')),
+                h('button', { type: 'button', className: 'sw-group-ok', onClick: saveOrderEdit }, t('action.save'))))
+            : h('div', { className: 'sw-foot', role: 'status', 'data-tone': footerTone },
+              h('span', { className: hint ? 'sw-foot-hint' : undefined }, hint ?? t('foot.count', { count: rows.length })),
+              h('span', { title: failure?.detail || error || undefined },
+                loading ? t('foot.loading')
+                  : issue ? sourceName(issue.provider) + ' · ' + reasonText(issue.code)
+                    : error || t('foot.checked', { time: lastChecked ? displayClockSeconds(lastChecked) : '—' }))),
+          !editing && selectedRow && h(Detail, {
             row: selectedRow, quote: cached[selectedRow.id],
             pinned: selectedRow.id === prefs.pinned,
             position: position.get(selectedRow.id), length: activeGroup.ids.length,
@@ -780,7 +1119,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             const row = rows.find(item => item.id === rowMenu.rowId)
             if (!row) return null
             return h(Menu, {
-              x: rowMenu.x, y: rowMenu.y,
+              x: rowMenu.x, y: rowMenu.y, anchor: rowMenu.trigger,
               items: rowActions({
                 row, pinned: row.id === prefs.pinned,
                 position: position.get(row.id), length: activeGroup.ids.length,
@@ -812,7 +1151,18 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               onClose: () => setGroupMenu(null),
             })
           })(),
-          moveMenu && (() => {
+          sortMenu && h(SortMenu, {
+            x: sortMenu.x, y: sortMenu.y, anchor: sortMenu.anchor ?? null, sort, editing, canEdit: activeGroup.ids.length >= 2,
+            onSelect: value => {
+              if (value !== 'manual') { setSort(value); return }
+              const action = manualSortAction(sort, editing)
+              if (action === 'cancel') cancelOrderEdit()
+              else if (action === 'edit') beginOrderEdit()
+              else { setSort('manual'); showHint(t('order.editHint')) }
+            },
+            onSave: saveCustomOrder,
+            onClose: () => setSortMenu(null),
+          }),          moveMenu && (() => {
             const stockId = moveMenu.stockId
             if (!rowsById.has(stockId)) return null
             const current = groups.find(group => group.ids.includes(stockId))

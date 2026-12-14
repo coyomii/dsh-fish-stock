@@ -234,3 +234,11 @@ test('an unrecognized import leaves the watchlist unchanged', () => {
   assert.equal(store.importPrefs('not a symbol').added, 0)
   assert.deepEqual(store.get().prefs.rows.map(row => row.id), before)
 })
+test('adding stamps addedAt and a reload keeps it', () => {
+  const storage = memoryStorage()
+  const store = createStore(storage)
+  store.add(item)
+  const stamp = store.get().prefs.rows[0].addedAt
+  assert.ok(Number.isFinite(stamp))
+  assert.equal(createStore(storage).get().prefs.rows[0].addedAt, stamp)
+})

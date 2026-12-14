@@ -76,3 +76,14 @@ test('every icon name used by the panel exists in the icon table', () => {
   const missing = [...used].filter(name => !defined.has(name))
   assert.deepEqual(missing, [], 'missing icons: ' + missing.join(', '))
 })
+test('the row ⋯ overlay never moves on hover', () => {
+  const css = read('panel.css')
+  const visibility = css.match(/\.sw-row:hover \.sw-row-actions[^}]*\}/)?.[0] ?? ''
+  assert.match(visibility, /opacity: 1/)
+  assert.doesNotMatch(visibility, /padding-left|padding-inline-start/)
+  // one copy each: blind string replaces once duplicated these blocks
+  assert.equal((css.match(/^\.sw-drag-handle \{/m) ?? []).length, 1)
+  assert.equal((css.match(/^\.sw-row-actions \{/m) ?? []).length, 1)
+  assert.equal((css.match(/^\.sw-foot-actions \{/m) ?? []).length, 1)
+  assert.equal((css.match(/padding-left: 22px/g) ?? []).length, 1)
+})

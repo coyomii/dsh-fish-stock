@@ -89,7 +89,7 @@ function cleanPrefs(value) {
   const list = Array.isArray(value?.rows) ? value.rows : []
   for (const row of list.slice(0, MAX_SYMBOLS)) {
     const tick = symbol(row?.id)
-    if (tick) rows.set(tick.id, { ...tick, name: cleanName(row.name) })
+    if (tick) rows.set(tick.id, { ...tick, name: cleanName(row.name), ...(Number.isFinite(row.addedAt) ? { addedAt: row.addedAt } : {}) })
   }
   const masters = [...rows.values()]
   const groups = cleanGroups(value?.groups, masters)
@@ -167,7 +167,7 @@ export function createStore(storage) {
         patch({ error: t('error.limit', { count: MAX_SYMBOLS }) })
         return false
       }
-      const entry = { ...tick, name: cleanName(item.name) }
+      const entry = { ...tick, name: cleanName(item.name), addedAt: Date.now() }
       const rows = known ? prefs.rows : [...prefs.rows, entry]
       const groups = prefs.groups.map(item2 => item2.id === group.id
         ? { ...item2, ids: [...item2.ids, tick.id] }
@@ -249,7 +249,20 @@ export function createStore(storage) {
         activeGroup: prefs.activeGroup === id ? DEFAULT_GROUP : prefs.activeGroup,
       })
     },
-    moveGroup(id, offset) {
+    setGroupOrder(ids) {
+      const { prefs } = state
+      const group = prefs.groups.find(entry => entry.id === prefs.activeGroup)
+      if (!group || !Array.isArray(ids)) return false
+      const seen = new Set()
+      const next = []
+      for (const id of ids) {
+        if (!group.ids.includes(id) || seen.has(id)) continue
+        seen.add(id)
+        next.push(id)
+      }
+      for (const id of group.ids) if (!seen.has(id)) next.push(id)
+      return save({ ...prefs, groups: prefs.groups.map(entry => entry.id === group.id ? { ...entry, ids: next } : entry) })
+    },    moveGroup(id, offset) {
       const { prefs } = state
       const groups = [...prefs.groups]
       const index = groups.findIndex(group => group.id === id)
@@ -365,7 +378,7 @@ export function createStore(storage) {
       const { rows, groups, activeGroup, ticker, pinned, settings: values } = state.prefs
       return {
         version: 2,
-        rows: rows.map(row => ({ id: row.id, name: row.name })),
+        rows: rows.map(row => ({ id: row.id, name: row.name, ...(Number.isFinite(row.addedAt) ? { addedAt: row.addedAt } : {}) })),
         groups: groups.map(group => ({ id: group.id, name: group.name, ids: [...group.ids] })),
         activeGroup,
         ticker, pinned, settings: values,
@@ -384,7 +397,7 @@ export function createStore(storage) {
         if (rows.length >= MAX_SYMBOLS) { skipped += 1; continue }
         const tick = symbol(typeof item === 'string' ? item : item?.id)
         if (!tick || known.has(tick.id)) { skipped += 1; continue }
-        rows.push({ ...tick, name: cleanName(typeof item === 'string' ? '' : item?.name) })
+        rows.push({ ...tick, name: cleanName(typeof item === 'string' ? '' : item?.name), addedAt: Number.isFinite(item?.addedAt) ? item.addedAt : Date.now() })
         known.add(tick.id)
         addedIds.push(tick.id)
         added += 1
