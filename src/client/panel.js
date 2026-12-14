@@ -508,8 +508,10 @@ function SettingsView({ prefs, cached, stats, store, onDone }) {
 }
 
 export function createPanel({ store, api, refresh, watchPanel }) {
-  return function Panel({ useTabInfo }) {
-    const { tab } = useTabInfo()
+  return function Panel({ useTabInfo, tabInfo }) {
+    // DSH 0.3 injects the tab hook as `tabInfo`; 0.2 named it `useTabInfo`.
+    const useTab = tabInfo ?? useTabInfo ?? (() => ({}))
+    const { tab = {} } = useTab()
     const state = React.useSyncExternalStore(store.subscribe, store.get)
     const localeVersion = React.useSyncExternalStore(strings.subscribe, strings.version)
     const [searching, setSearching] = React.useState(false)
