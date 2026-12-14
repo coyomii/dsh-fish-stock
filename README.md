@@ -4,7 +4,7 @@
 
 ## 安装和使用
 
-目标宿主为 DeepSeek Harness 0.2.2-rc.5。用 DSH 插件页的本地安装入口选择构建好的 `dsh-stock-watch-<版本>.tgz`，或把完整插件目录交给该配置中的 `plugin_manager install_bundle`。
+目标宿主为 DeepSeek Harness 0.3.0-rc.1。从 npm 安装：`dsh plugin --profile desktop add dsh-fish-stock@1.1.5`；本地开发时用 DSH 插件页的本地安装入口选择构建好的 `dsh-fish-stock-<版本>.tgz`，或把完整插件目录交给该配置中的 `plugin_manager install_bundle`。
 
 **安装或升级后需要重启 DSH**：Host 侧的行情端点和 `./typert` 描述符只在进程启动时注册，运行中装进去的包不会热补注册，界面会显示「行情服务 · 暂时不可用」。重启后先打开一个会话，再点击左下角的走势图标。可以通过 DSH 的原生标签栏关掉行情页。
 
@@ -41,7 +41,7 @@ Host 侧的取数参数可以在 `cordis.patch.yml` 的插件行里覆盖，改�
 
 ```yaml
 - id: stock-watch
-  name: dsh-stock-watch
+  name: dsh-fish-stock
   config:
     batchSize: 30        # 每批上游请求的代码数，1–100
     minFetchAge: 4500    # 同一只票两次取数的最小间隔（毫秒），0–60000

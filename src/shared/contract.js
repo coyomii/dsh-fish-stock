@@ -5,7 +5,7 @@
  * JSON calls).
  */
 
-export const PACKAGE = 'dsh-stock-watch'
+export const PACKAGE = 'dsh-fish-stock'
 export const NAMESPACE = 'stockWatch'
 
 const endpointId = (method, part) => PACKAGE + '#' + NAMESPACE + '/' + method + ':' + part

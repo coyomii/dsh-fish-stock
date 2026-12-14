@@ -14,8 +14,8 @@ test('both faces describe exactly the endpoints the Host service implements', ()
     const host = new Map(remote.descriptors.map(descriptor => [descriptor.id, descriptor]))
     const client = new Map(clientRemote.descriptors.map(descriptor => [descriptor.id, descriptor]))
     assert.deepEqual([...host.keys()].sort(), [
-      'dsh-stock-watch#stockWatch/quotes',
-      'dsh-stock-watch#stockWatch/search',
+      'dsh-fish-stock#stockWatch/quotes',
+      'dsh-fish-stock#stockWatch/search',
     ])
     for (const [id, descriptor] of host) {
       assert.equal(typeof service[descriptor.method], 'function', id + ' has no Host method')
