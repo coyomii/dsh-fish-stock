@@ -1,0 +1,10 @@
+[
+  {
+    "url": "docs/images/panel.png",
+    "alt": "右侧栏自选行情面板：分组胶囊、涨跌概览与自选列表"
+  },
+  {
+    "url": "docs/images/ticker.png",
+    "alt": "固定在对话栏的行情芯片，可右键打开详情、取消固定或移除"
+  }
+]
