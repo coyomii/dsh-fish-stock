@@ -2,9 +2,15 @@
 
 在 DeepSeek Harness 左下角、书本图标旁打开行情，完整列表显示在 DSH 原生右侧栏。已打开的标签页由 DSH 按会话保存。自选数据在同一客户端配置的会话之间共享。
 
+## 截图
+
+![右侧栏自选行情面板：分组胶囊、涨跌概览与自选列表](docs/images/panel.png)
+
+![固定在对话栏的行情芯片，可右键打开详情、取消固定或移除](docs/images/ticker.png)
+
 ## 安装和使用
 
-目标宿主为 DeepSeek Harness 0.3.0-rc.1。从 npm 安装：`dsh plugin --profile desktop add dsh-fish-stock@1.1.5`；本地开发时用 DSH 插件页的本地安装入口选择构建好的 `dsh-fish-stock-<版本>.tgz`，或把完整插件目录交给该配置中的 `plugin_manager install_bundle`。
+目标宿主为 DeepSeek Harness 0.3.0-rc.1。从 npm 安装：`dsh plugin --profile desktop add dsh-fish-stock@1.1.8`；本地开发时用 DSH 插件页的本地安装入口选择构建好的 `dsh-fish-stock-<版本>.tgz`，或把完整插件目录交给该配置中的 `plugin_manager install_bundle`。
 
 **安装或升级后需要重启 DSH**：Host 侧的行情端点和 `./typert` 描述符只在进程启动时注册，运行中装进去的包不会热补注册，界面会显示「行情服务 · 暂时不可用」。重启后先打开一个会话，再点击左下角的走势图标。可以通过 DSH 的原生标签栏关掉行情页。
 
