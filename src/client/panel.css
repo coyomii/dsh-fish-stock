@@ -140,7 +140,7 @@
 @media (prefers-color-scheme: dark) { .sw-status[data-kind="warn"] { color: #eab308;}
  }
 :is(.dark, [data-theme="dark"]) .sw-status[data-kind="warn"] { color: #eab308;}
-.sw-foot {  flex: none;  display: flex;  align-items: center;  justify-content: space-between;  gap: 8px;  padding-block: 6px;  border-top: 1px solid var(--sw-line);  background: var(--sw-paper);  font-size: 11px;  color: var(--sw-muted);  font-variant-numeric: tabular-nums;}
+.sw-foot {  flex: none;  display: flex;  align-items: center;  justify-content: space-between;  gap: 8px;  padding-block: 6px;  border-top: 1px solid var(--sw-line);  background: color-mix(in srgb, var(--sw-fg) 5%, var(--sw-paper));  font-size: 11px;  color: var(--sw-muted);  font-variant-numeric: tabular-nums;}
 .sw-foot[data-tone="warn"] > span:last-child { color: #a16207;}
 @media (prefers-color-scheme: dark) { .sw-foot[data-tone="warn"] > span:last-child { color: #eab308;}
  }
