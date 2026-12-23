@@ -324,8 +324,8 @@ function Detail({
     if (!height) return
     el.style.overflow = 'hidden'
     const animation = el.animate([
-      { height: '0px', opacity: 0, paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px' },
-      { height: height + 'px', opacity: 1, paddingTop: '12px', paddingBottom: '14px', borderTopWidth: '1px' },
+      { height: '0px', opacity: 0, paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px', marginTop: '0px', marginBottom: '0px', marginLeft: '0px', marginRight: '0px' },
+      { height: height + 'px', opacity: 1, paddingTop: '12px', paddingBottom: '14px', borderTopWidth: '1px', marginTop: '8px', marginBottom: '10px', marginLeft: '12px', marginRight: '12px' },
     ], { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' })
     animation.finished.then(() => { el.style.overflow = '' }).catch(() => {})
   }, [])
@@ -336,8 +336,8 @@ function Detail({
     const height = el.getBoundingClientRect().height
     el.style.overflow = 'hidden'
     const animation = el.animate([
-      { height: height + 'px', opacity: 1, paddingTop: '12px', paddingBottom: '14px', borderTopWidth: '1px' },
-      { height: '0px', opacity: 0, paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px' },
+      { height: height + 'px', opacity: 1, paddingTop: '12px', paddingBottom: '14px', borderTopWidth: '1px', marginTop: '8px', marginBottom: '10px', marginLeft: '12px', marginRight: '12px' },
+      { height: '0px', opacity: 0, paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px', marginTop: '0px', marginBottom: '0px', marginLeft: '0px', marginRight: '0px' },
     ], { duration: 220, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' })
     let done = false
     const finish = () => { if (done) return; done = true; onClosed?.() }
@@ -419,16 +419,16 @@ function TickerSettings({ prefs, cached, store }) {
   const rows = new Map(prefs.rows.map(row => [row.id, row]))
   return h('section', { className: 'sw-section' },
     h('h4', null, t('ticker.section')),
-    prefs.ticker.length ? h('div', { className: 'sw-ticker-list' }, prefs.ticker.map((id, index) => {
-      const name = cached[id]?.name || rows.get(id)?.name || id
-      return h('div', { className: 'sw-ticker-row', key: id },
-        h('span', { className: 'sw-ticker-name', title: name }, name),
-        h(IconButton, { name: 'up', label: t('action.moveUpNamed', { name }), disabled: index === 0, onClick: () => store.moveTicker(id, -1) }),
-        h(IconButton, { name: 'down', label: t('action.moveDownNamed', { name }), disabled: index === prefs.ticker.length - 1, onClick: () => store.moveTicker(id, 1) }),
-        h(IconButton, { name: 'close', label: t('menu.unpin') + ' ' + name, onClick: () => store.toggleTicker(id) }))
-    })) : h('p', { className: 'sw-section-empty' }, t('ticker.empty')))
+    h('div', { className: 'sw-section-body' },
+      prefs.ticker.length ? h('div', { className: 'sw-ticker-list' }, prefs.ticker.map((id, index) => {
+        const name = cached[id]?.name || rows.get(id)?.name || id
+        return h('div', { className: 'sw-ticker-row', key: id },
+          h('span', { className: 'sw-ticker-name', title: name }, name),
+          h(IconButton, { name: 'up', label: t('action.moveUpNamed', { name }), disabled: index === 0, onClick: () => store.moveTicker(id, -1) }),
+          h(IconButton, { name: 'down', label: t('action.moveDownNamed', { name }), disabled: index === prefs.ticker.length - 1, onClick: () => store.moveTicker(id, 1) }),
+          h(IconButton, { name: 'close', label: t('menu.unpin') + ' ' + name, onClick: () => store.toggleTicker(id) }))
+      })) : h('p', { className: 'sw-section-empty' }, t('ticker.empty'))))
 }
-
 function ShortcutField({ label, hint, value, onChange }) {
   const [recording, setRecording] = React.useState(false)
   React.useEffect(() => {
@@ -487,71 +487,71 @@ function GroupsSection({ prefs, store }) {
 
   return h('section', { className: 'sw-section' },
     h('h4', null, t('group.manage')),
-    h('div', { className: 'sw-ticker-list' },
-      groups.map((group, index) => h('div', {
-        key: group.id + ':' + (group.name || ''), className: 'sw-ticker-row',
-      },
-      h('input', {
-        className: 'sw-group-name', defaultValue: group.name || '', placeholder: t('group.default'),
-        maxLength: MAX_GROUP_NAME, 'aria-label': t('group.rename'), title: t('group.rename'),
-        onBlur: event => rename(group, event.target.value),
-        onKeyDown: event => {
-          if (event.key === 'Enter') {
-            event.preventDefault()
-            event.currentTarget.blur()
-          } else if (event.key === 'Escape') {
-            event.stopPropagation()
-            event.currentTarget.value = group.name || ''
-            event.currentTarget.blur()
-          }
+    h('div', { className: 'sw-section-body' },
+      h('div', { className: 'sw-ticker-list' },
+        groups.map((group, index) => h('div', {
+          key: group.id + ':' + (group.name || ''), className: 'sw-ticker-row',
         },
-      }),
-      h('small', { className: 'sw-group-line-count' }, t('group.countShort', { count: group.ids.length })),
-      h(IconButton, {
-        name: 'up', label: t('action.moveUpNamed', { name: groupLabel(group) }),
-        disabled: group.id === DEFAULT_GROUP || index <= 1,
-        onClick: () => store.moveGroup(group.id, -1),
-      }),
-      h(IconButton, {
-        name: 'down', label: t('action.moveDownNamed', { name: groupLabel(group) }),
-        disabled: index === 0 || index >= groups.length - 1,
-        onClick: () => store.moveGroup(group.id, 1),
-      }),
-      h(IconButton, {
-        name: 'close', label: t('group.deleteNamed', { name: groupLabel(group) }),
-        disabled: group.id === DEFAULT_GROUP, onClick: () => setConfirming(group.id),
-      }))),
-      h('div', { className: 'sw-ticker-row' },
         h('input', {
-          className: 'sw-group-name', value: name, maxLength: MAX_GROUP_NAME,
-          placeholder: t('group.new'), 'aria-label': t('group.new'),
-          onChange: event => setName(event.target.value),
+          className: 'sw-group-name', defaultValue: group.name || '', placeholder: t('group.default'),
+          maxLength: MAX_GROUP_NAME, 'aria-label': t('group.rename'), title: t('group.rename'),
+          onBlur: event => rename(group, event.target.value),
           onKeyDown: event => {
             if (event.key === 'Enter') {
               event.preventDefault()
-              addGroup()
+              event.currentTarget.blur()
+            } else if (event.key === 'Escape') {
+              event.stopPropagation()
+              event.currentTarget.value = group.name || ''
+              event.currentTarget.blur()
             }
           },
         }),
+        h('small', { className: 'sw-group-line-count' }, t('group.countShort', { count: group.ids.length })),
         h(IconButton, {
-          name: 'plus', label: t('group.add'),
-          disabled: !name.trim() || full, onClick: addGroup,
+          name: 'up', label: t('action.moveUpNamed', { name: groupLabel(group) }),
+          disabled: group.id === DEFAULT_GROUP || index <= 1,
+          onClick: () => store.moveGroup(group.id, -1),
+        }),
+        h(IconButton, {
+          name: 'down', label: t('action.moveDownNamed', { name: groupLabel(group) }),
+          disabled: index === 0 || index >= groups.length - 1,
+          onClick: () => store.moveGroup(group.id, 1),
+        }),
+        h(IconButton, {
+          name: 'close', label: t('group.deleteNamed', { name: groupLabel(group) }),
+          disabled: group.id === DEFAULT_GROUP, onClick: () => setConfirming(group.id),
         }))),
-    target && h('p', { className: 'sw-section-note sw-group-confirm-line', role: 'alert' },
-      h('span', null, t('group.deleteConfirm', { name: groupLabel(target), count: target.ids.length, target: groupLabel(groups[0]) })),
-      h('button', { type: 'button', className: 'sw-text', onClick: () => setConfirming(null) }, t('action.cancel')),
-      h('button', {
-        type: 'button', className: 'sw-text sw-danger',
-        onClick: () => {
-          store.removeGroup(target.id)
-          setConfirming(null)
-          setNotice(t('group.deleted', { name: groupLabel(target) }))
-        },
-      }, t('group.deleteNamed', { name: groupLabel(target) }))),
-    full && h('p', { className: 'sw-section-note' }, t('error.groupLimit', { count: MAX_GROUPS })),
-    notice && h('p', { className: 'sw-section-note', role: 'status' }, notice))
+        h('div', { className: 'sw-ticker-row' },
+          h('input', {
+            className: 'sw-group-name', value: name, maxLength: MAX_GROUP_NAME,
+            placeholder: t('group.new'), 'aria-label': t('group.new'),
+            onChange: event => setName(event.target.value),
+            onKeyDown: event => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                addGroup()
+              }
+            },
+          }),
+          h(IconButton, {
+            name: 'plus', label: t('group.add'),
+            disabled: !name.trim() || full, onClick: addGroup,
+          }))),
+      target && h('p', { className: 'sw-section-note sw-group-confirm-line', role: 'alert' },
+        h('span', null, t('group.deleteConfirm', { name: groupLabel(target), count: target.ids.length, target: groupLabel(groups[0]) })),
+        h('button', { type: 'button', className: 'sw-text', onClick: () => setConfirming(null) }, t('action.cancel')),
+        h('button', {
+          type: 'button', className: 'sw-text sw-danger',
+          onClick: () => {
+            store.removeGroup(target.id)
+            setConfirming(null)
+            setNotice(t('group.deleted', { name: groupLabel(target) }))
+          },
+        }, t('group.deleteNamed', { name: groupLabel(target) }))),
+      full && h('p', { className: 'sw-section-note' }, t('error.groupLimit', { count: MAX_GROUPS })),
+      notice && h('p', { className: 'sw-section-note', role: 'status' }, notice)))
 }
-
 function SettingsView({ prefs, cached, stats, store, onDone }) {
   const [draft, setDraft] = React.useState('')
   const [transfer, setTransfer] = React.useState(null)
@@ -585,52 +585,54 @@ function SettingsView({ prefs, cached, stats, store, onDone }) {
     h(GroupsSection, { prefs, store }),
     h('section', { className: 'sw-section' },
       h('h4', null, t('settings.quote')),
-      h('div', { className: 'sw-setting' },
-        h('span', { className: 'sw-setting-label' }, t('settings.interval')),
-        h('select', {
-          className: 'sw-select', value: prefs.settings.interval,
-          onChange: e => store.configure({ interval: Number(e.target.value) }),
-        }, INTERVALS.map(value => h('option', { key: value, value }, t('settings.interval.option', { seconds: value }))))),
-      h('div', { className: 'sw-setting' },
-        h('span', { className: 'sw-setting-label' }, t('settings.upColor')),
-        h('select', {
-          className: 'sw-select', value: prefs.settings.upColor,
-          onChange: e => store.configure({ upColor: e.target.value }),
-        }, h('option', { value: 'red' }, t('settings.upColor.red')), h('option', { value: 'green' }, t('settings.upColor.green')))),
-      h(ShortcutField, {
-        label: t('settings.shortcut'), hint: t('settings.shortcut.hint'),
-        value: prefs.settings.shortcut,
-        onChange: combo => store.configure({ shortcut: combo }),
-      }),
-      h(ShortcutField, {
-        label: t('settings.tickerShortcut'), hint: t('settings.tickerShortcut.hint'),
-        value: prefs.settings.tickerShortcut,
-        onChange: combo => store.configure({ tickerShortcut: combo }),
-      })),
+      h('div', { className: 'sw-section-body' },
+        h('div', { className: 'sw-setting' },
+          h('span', { className: 'sw-setting-label' }, t('settings.interval')),
+          h('select', {
+            className: 'sw-select', value: prefs.settings.interval,
+            onChange: e => store.configure({ interval: Number(e.target.value) }),
+          }, INTERVALS.map(value => h('option', { key: value, value }, t('settings.interval.option', { seconds: value }))))),
+        h('div', { className: 'sw-setting' },
+          h('span', { className: 'sw-setting-label' }, t('settings.upColor')),
+          h('select', {
+            className: 'sw-select', value: prefs.settings.upColor,
+            onChange: e => store.configure({ upColor: e.target.value }),
+          }, h('option', { value: 'red' }, t('settings.upColor.red')), h('option', { value: 'green' }, t('settings.upColor.green')))),
+        h(ShortcutField, {
+          label: t('settings.shortcut'), hint: t('settings.shortcut.hint'),
+          value: prefs.settings.shortcut,
+          onChange: combo => store.configure({ shortcut: combo }),
+        }),
+        h(ShortcutField, {
+          label: t('settings.tickerShortcut'), hint: t('settings.tickerShortcut.hint'),
+          value: prefs.settings.tickerShortcut,
+          onChange: combo => store.configure({ tickerShortcut: combo }),
+        }))),
     h(TickerSettings, { prefs, cached, store }),
     h('section', { className: 'sw-section' },
       h('h4', null, t('settings.data')),
-      h('div', { className: 'sw-setting' },
-        h('span', { className: 'sw-setting-label' }, t('settings.exportLabel')),
-        h('button', { type: 'button', className: 'sw-text', onClick: copyAll }, copied ? t('settings.copied') : t('settings.export'))),
-      h('textarea', {
-        className: 'sw-import', rows: 3, value: draft, placeholder: t('settings.importPlaceholder'),
-        'aria-label': t('settings.import'), onChange: e => setDraft(e.target.value),
-      }),
-      h('div', { className: 'sw-setting sw-setting-actions' },
-        h('button', { type: 'button', className: 'sw-text', disabled: !draft.trim(), onClick: runImport }, t('settings.importRun'))),
-      transfer && h('p', { className: 'sw-section-note', role: 'status' },
-        transfer.invalid ? t('settings.importInvalid')
-          : transfer.fallback ? t('settings.exportFallback')
-            : transfer.added === 0 && !transfer.skipped ? t('settings.importEmpty')
-              : t('settings.importResult', { added: transfer.added ?? 0, skipped: transfer.skipped ?? 0 }))),
+      h('div', { className: 'sw-section-body' },
+        h('div', { className: 'sw-setting' },
+          h('span', { className: 'sw-setting-label' }, t('settings.exportLabel')),
+          h('button', { type: 'button', className: 'sw-button', onClick: copyAll }, copied ? t('settings.copied') : t('settings.export'))),
+        h('textarea', {
+          className: 'sw-import', rows: 3, value: draft, placeholder: t('settings.importPlaceholder'),
+          'aria-label': t('settings.import'), onChange: e => setDraft(e.target.value),
+        }),
+        h('div', { className: 'sw-setting sw-setting-actions' },
+          h('button', { type: 'button', className: 'sw-button', disabled: !draft.trim(), onClick: runImport }, t('settings.importRun'))),
+        transfer && h('p', { className: 'sw-section-note', role: 'status' },
+          transfer.invalid ? t('settings.importInvalid')
+            : transfer.fallback ? t('settings.exportFallback')
+              : transfer.added === 0 && !transfer.skipped ? t('settings.importEmpty')
+                : t('settings.importResult', { added: transfer.added ?? 0, skipped: transfer.skipped ?? 0 })))),
     h('section', { className: 'sw-section' },
       h('h4', null, t('settings.stats')),
-      h('p', { className: 'sw-section-note' }, t('settings.statsValue', { opened: stats.opened, refreshes: stats.refreshes, failures: stats.failures }))),
+      h('div', { className: 'sw-section-body' },
+        h('p', { className: 'sw-section-note' }, t('settings.statsValue', { opened: stats.opened, refreshes: stats.refreshes, failures: stats.failures })))),
     h('p', { className: 'sw-settings-note' }, t('settings.source')),
     h('p', { className: 'sw-settings-note' }, t('settings.disclaimer')))
 }
-
 export function createPanel({ store, api, refresh, watchPanel }) {
   return function Panel({ useTabInfo, tabInfo }) {
     // DSH 0.3 injects the tab hook as `tabInfo`; 0.2 named it `useTabInfo`.
