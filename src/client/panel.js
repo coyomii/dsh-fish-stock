@@ -944,22 +944,23 @@ export function createPanel({ store, api, refresh, watchPanel }) {
         : h(React.Fragment, null,
           searching
             ? h('div', { className: 'sw-toolbar sw-toolbar-search' },
-              icon('search'),
-              h('input', {
-                type: 'search', className: 'sw-search-field', 'data-search-field': '',
-                autoComplete: 'off', maxLength: 48, placeholder: t('search.placeholder'), 'aria-label': t('search.label'),
-                value: query, ref: queryRef,
-                onChange: event => setQuery(event.target.value),
-                onKeyDown: event => {
-                  if (event.key === 'Escape') { event.stopPropagation(); closeSearch() }
-                  else if (event.key === 'Enter') {
-                    event.preventDefault()
-                    const first = [...candidates.values()].find(row => !watched.has(row.id))
-                    if (first) add(first)
-                  }
-                },
-              }),
-              h(IconButton, { name: 'close', label: t('action.closeSearch'), onClick: closeSearch }))
+              h('div', { className: 'sw-search-box' },
+                icon('search'),
+                h('input', {
+                  type: 'search', className: 'sw-search-field', 'data-search-field': '',
+                  autoComplete: 'off', maxLength: 48, placeholder: t('search.placeholder'), 'aria-label': t('search.label'),
+                  value: query, ref: queryRef,
+                  onChange: event => setQuery(event.target.value),
+                  onKeyDown: event => {
+                    if (event.key === 'Escape') { event.stopPropagation(); closeSearch() }
+                    else if (event.key === 'Enter') {
+                      event.preventDefault()
+                      const first = [...candidates.values()].find(row => !watched.has(row.id))
+                      if (first) add(first)
+                    }
+                  },
+                }),
+                h(IconButton, { name: 'close', label: t('action.closeSearch'), onClick: closeSearch })))
             : h('div', { className: 'sw-toolbar' },
               h(IconButton, { name: 'search', label: t('action.search'), onClick: () => { setShowSettings(false); setSearching(true) } }),
               h('div', { className: 'sw-spacer' }),
