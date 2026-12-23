@@ -295,7 +295,7 @@ const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, pi
 /** Bottom sheet: the selected stock's facts, pinned in place under the list. */
 function Detail({
   row, quote, pinned, position, length, tickerIndex, tickerLength, groupCount, memberships,
-  onTicker, confirm, confirmScope, store, onClose, onRequestRemove, onCancelRemove, onMoveTo, localeVersion,
+  onTicker, confirm, confirmScope, store, onClose, onRequestRemove, onCancelRemove, onMoveTo, localeVersion, closing, onClosed,
 }) {
   const [menuAt, setMenuAt] = React.useState(null)
   const more = React.useRef(null)
@@ -317,6 +317,34 @@ function Detail({
     setMenuAt(null)
     sheet.current?.scrollTo?.({ top: 0 })
   }, [row.id])
+  React.useLayoutEffect(() => {
+    const el = sheet.current
+    if (!el || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return
+    const height = el.getBoundingClientRect().height
+    if (!height) return
+    el.style.overflow = 'hidden'
+    const animation = el.animate([
+      { height: '0px', opacity: 0, paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px', marginTop: '0px', marginBottom: '0px', marginLeft: '0px', marginRight: '0px' },
+      { height: height + 'px', opacity: 1, paddingTop: '12px', paddingBottom: '14px', borderTopWidth: '1px', marginTop: '8px', marginBottom: '10px', marginLeft: '12px', marginRight: '12px' },
+    ], { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' })
+    animation.finished.then(() => { el.style.overflow = '' }).catch(() => {})
+  }, [])
+  React.useEffect(() => {
+    if (!closing) return undefined
+    const el = sheet.current
+    if (!el) return undefined
+    const height = el.getBoundingClientRect().height
+    el.style.overflow = 'hidden'
+    const animation = el.animate([
+      { height: height + 'px', opacity: 1, paddingTop: '12px', paddingBottom: '14px', borderTopWidth: '1px', marginTop: '8px', marginBottom: '10px', marginLeft: '12px', marginRight: '12px' },
+      { height: '0px', opacity: 0, paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px', marginTop: '0px', marginBottom: '0px', marginLeft: '0px', marginRight: '0px' },
+    ], { duration: 220, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' })
+    let done = false
+    const finish = () => { if (done) return; done = true; onClosed?.() }
+    animation.finished.then(finish, () => {})
+    const timer = setTimeout(finish, 400)
+    return () => { clearTimeout(timer); animation.cancel(); el.style.overflow = '' }
+  }, [closing])
   const requestMove = React.useCallback(() => {
     const box = more.current?.getBoundingClientRect()
     onMoveTo(box ? Math.max(6, box.right - 168) : window.innerWidth - 180, box ? box.bottom + 4 : 160)
@@ -333,6 +361,7 @@ function Detail({
   ]
   return h('div', {
     className: 'sw-detail', role: 'region', 'aria-label': name, id: 'sw-detail-' + row.id, ref: sheet,
+    'data-closing': closing || undefined,
     onKeyDown: event => { if (event.key === 'Escape') { event.stopPropagation(); onClose() } },
   },
     h('div', { className: 'sw-detail-head' },
@@ -390,16 +419,16 @@ function TickerSettings({ prefs, cached, store }) {
   const rows = new Map(prefs.rows.map(row => [row.id, row]))
   return h('section', { className: 'sw-section' },
     h('h4', null, t('ticker.section')),
-    prefs.ticker.length ? h('div', { className: 'sw-ticker-list' }, prefs.ticker.map((id, index) => {
-      const name = cached[id]?.name || rows.get(id)?.name || id
-      return h('div', { className: 'sw-ticker-row', key: id },
-        h('span', { className: 'sw-ticker-name', title: name }, name),
-        h(IconButton, { name: 'up', label: t('action.moveUpNamed', { name }), disabled: index === 0, onClick: () => store.moveTicker(id, -1) }),
-        h(IconButton, { name: 'down', label: t('action.moveDownNamed', { name }), disabled: index === prefs.ticker.length - 1, onClick: () => store.moveTicker(id, 1) }),
-        h(IconButton, { name: 'close', label: t('menu.unpin') + ' ' + name, onClick: () => store.toggleTicker(id) }))
-    })) : h('p', { className: 'sw-section-empty' }, t('ticker.empty')))
+    h('div', { className: 'sw-section-body' },
+      prefs.ticker.length ? h('div', { className: 'sw-ticker-list' }, prefs.ticker.map((id, index) => {
+        const name = cached[id]?.name || rows.get(id)?.name || id
+        return h('div', { className: 'sw-ticker-row', key: id },
+          h('span', { className: 'sw-ticker-name', title: name }, name),
+          h(IconButton, { name: 'up', label: t('action.moveUpNamed', { name }), disabled: index === 0, onClick: () => store.moveTicker(id, -1) }),
+          h(IconButton, { name: 'down', label: t('action.moveDownNamed', { name }), disabled: index === prefs.ticker.length - 1, onClick: () => store.moveTicker(id, 1) }),
+          h(IconButton, { name: 'close', label: t('menu.unpin') + ' ' + name, onClick: () => store.toggleTicker(id) }))
+      })) : h('p', { className: 'sw-section-empty' }, t('ticker.empty'))))
 }
-
 function ShortcutField({ label, hint, value, onChange }) {
   const [recording, setRecording] = React.useState(false)
   React.useEffect(() => {
@@ -458,71 +487,71 @@ function GroupsSection({ prefs, store }) {
 
   return h('section', { className: 'sw-section' },
     h('h4', null, t('group.manage')),
-    h('div', { className: 'sw-ticker-list' },
-      groups.map((group, index) => h('div', {
-        key: group.id + ':' + (group.name || ''), className: 'sw-ticker-row',
-      },
-      h('input', {
-        className: 'sw-group-name', defaultValue: group.name || '', placeholder: t('group.default'),
-        maxLength: MAX_GROUP_NAME, 'aria-label': t('group.rename'), title: t('group.rename'),
-        onBlur: event => rename(group, event.target.value),
-        onKeyDown: event => {
-          if (event.key === 'Enter') {
-            event.preventDefault()
-            event.currentTarget.blur()
-          } else if (event.key === 'Escape') {
-            event.stopPropagation()
-            event.currentTarget.value = group.name || ''
-            event.currentTarget.blur()
-          }
+    h('div', { className: 'sw-section-body' },
+      h('div', { className: 'sw-ticker-list' },
+        groups.map((group, index) => h('div', {
+          key: group.id + ':' + (group.name || ''), className: 'sw-ticker-row',
         },
-      }),
-      h('small', { className: 'sw-group-line-count' }, t('group.countShort', { count: group.ids.length })),
-      h(IconButton, {
-        name: 'up', label: t('action.moveUpNamed', { name: groupLabel(group) }),
-        disabled: group.id === DEFAULT_GROUP || index <= 1,
-        onClick: () => store.moveGroup(group.id, -1),
-      }),
-      h(IconButton, {
-        name: 'down', label: t('action.moveDownNamed', { name: groupLabel(group) }),
-        disabled: index === 0 || index >= groups.length - 1,
-        onClick: () => store.moveGroup(group.id, 1),
-      }),
-      h(IconButton, {
-        name: 'close', label: t('group.deleteNamed', { name: groupLabel(group) }),
-        disabled: group.id === DEFAULT_GROUP, onClick: () => setConfirming(group.id),
-      }))),
-      h('div', { className: 'sw-ticker-row' },
         h('input', {
-          className: 'sw-group-name', value: name, maxLength: MAX_GROUP_NAME,
-          placeholder: t('group.new'), 'aria-label': t('group.new'),
-          onChange: event => setName(event.target.value),
+          className: 'sw-group-name', defaultValue: group.name || '', placeholder: t('group.default'),
+          maxLength: MAX_GROUP_NAME, 'aria-label': t('group.rename'), title: t('group.rename'),
+          onBlur: event => rename(group, event.target.value),
           onKeyDown: event => {
             if (event.key === 'Enter') {
               event.preventDefault()
-              addGroup()
+              event.currentTarget.blur()
+            } else if (event.key === 'Escape') {
+              event.stopPropagation()
+              event.currentTarget.value = group.name || ''
+              event.currentTarget.blur()
             }
           },
         }),
+        h('small', { className: 'sw-group-line-count' }, t('group.countShort', { count: group.ids.length })),
         h(IconButton, {
-          name: 'plus', label: t('group.add'),
-          disabled: !name.trim() || full, onClick: addGroup,
+          name: 'up', label: t('action.moveUpNamed', { name: groupLabel(group) }),
+          disabled: group.id === DEFAULT_GROUP || index <= 1,
+          onClick: () => store.moveGroup(group.id, -1),
+        }),
+        h(IconButton, {
+          name: 'down', label: t('action.moveDownNamed', { name: groupLabel(group) }),
+          disabled: index === 0 || index >= groups.length - 1,
+          onClick: () => store.moveGroup(group.id, 1),
+        }),
+        h(IconButton, {
+          name: 'close', label: t('group.deleteNamed', { name: groupLabel(group) }),
+          disabled: group.id === DEFAULT_GROUP, onClick: () => setConfirming(group.id),
         }))),
-    target && h('p', { className: 'sw-section-note sw-group-confirm-line', role: 'alert' },
-      h('span', null, t('group.deleteConfirm', { name: groupLabel(target), count: target.ids.length, target: groupLabel(groups[0]) })),
-      h('button', { type: 'button', className: 'sw-text', onClick: () => setConfirming(null) }, t('action.cancel')),
-      h('button', {
-        type: 'button', className: 'sw-text sw-danger',
-        onClick: () => {
-          store.removeGroup(target.id)
-          setConfirming(null)
-          setNotice(t('group.deleted', { name: groupLabel(target) }))
-        },
-      }, t('group.deleteNamed', { name: groupLabel(target) }))),
-    full && h('p', { className: 'sw-section-note' }, t('error.groupLimit', { count: MAX_GROUPS })),
-    notice && h('p', { className: 'sw-section-note', role: 'status' }, notice))
+        h('div', { className: 'sw-ticker-row' },
+          h('input', {
+            className: 'sw-group-name', value: name, maxLength: MAX_GROUP_NAME,
+            placeholder: t('group.new'), 'aria-label': t('group.new'),
+            onChange: event => setName(event.target.value),
+            onKeyDown: event => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                addGroup()
+              }
+            },
+          }),
+          h(IconButton, {
+            name: 'plus', label: t('group.add'),
+            disabled: !name.trim() || full, onClick: addGroup,
+          }))),
+      target && h('p', { className: 'sw-section-note sw-group-confirm-line', role: 'alert' },
+        h('span', null, t('group.deleteConfirm', { name: groupLabel(target), count: target.ids.length, target: groupLabel(groups[0]) })),
+        h('button', { type: 'button', className: 'sw-text', onClick: () => setConfirming(null) }, t('action.cancel')),
+        h('button', {
+          type: 'button', className: 'sw-text sw-danger',
+          onClick: () => {
+            store.removeGroup(target.id)
+            setConfirming(null)
+            setNotice(t('group.deleted', { name: groupLabel(target) }))
+          },
+        }, t('group.deleteNamed', { name: groupLabel(target) }))),
+      full && h('p', { className: 'sw-section-note' }, t('error.groupLimit', { count: MAX_GROUPS })),
+      notice && h('p', { className: 'sw-section-note', role: 'status' }, notice)))
 }
-
 function SettingsView({ prefs, cached, stats, store, onDone }) {
   const [draft, setDraft] = React.useState('')
   const [transfer, setTransfer] = React.useState(null)
@@ -556,52 +585,54 @@ function SettingsView({ prefs, cached, stats, store, onDone }) {
     h(GroupsSection, { prefs, store }),
     h('section', { className: 'sw-section' },
       h('h4', null, t('settings.quote')),
-      h('div', { className: 'sw-setting' },
-        h('span', { className: 'sw-setting-label' }, t('settings.interval')),
-        h('select', {
-          className: 'sw-select', value: prefs.settings.interval,
-          onChange: e => store.configure({ interval: Number(e.target.value) }),
-        }, INTERVALS.map(value => h('option', { key: value, value }, t('settings.interval.option', { seconds: value }))))),
-      h('div', { className: 'sw-setting' },
-        h('span', { className: 'sw-setting-label' }, t('settings.upColor')),
-        h('select', {
-          className: 'sw-select', value: prefs.settings.upColor,
-          onChange: e => store.configure({ upColor: e.target.value }),
-        }, h('option', { value: 'red' }, t('settings.upColor.red')), h('option', { value: 'green' }, t('settings.upColor.green')))),
-      h(ShortcutField, {
-        label: t('settings.shortcut'), hint: t('settings.shortcut.hint'),
-        value: prefs.settings.shortcut,
-        onChange: combo => store.configure({ shortcut: combo }),
-      }),
-      h(ShortcutField, {
-        label: t('settings.tickerShortcut'), hint: t('settings.tickerShortcut.hint'),
-        value: prefs.settings.tickerShortcut,
-        onChange: combo => store.configure({ tickerShortcut: combo }),
-      })),
+      h('div', { className: 'sw-section-body' },
+        h('div', { className: 'sw-setting' },
+          h('span', { className: 'sw-setting-label' }, t('settings.interval')),
+          h('select', {
+            className: 'sw-select', value: prefs.settings.interval,
+            onChange: e => store.configure({ interval: Number(e.target.value) }),
+          }, INTERVALS.map(value => h('option', { key: value, value }, t('settings.interval.option', { seconds: value }))))),
+        h('div', { className: 'sw-setting' },
+          h('span', { className: 'sw-setting-label' }, t('settings.upColor')),
+          h('select', {
+            className: 'sw-select', value: prefs.settings.upColor,
+            onChange: e => store.configure({ upColor: e.target.value }),
+          }, h('option', { value: 'red' }, t('settings.upColor.red')), h('option', { value: 'green' }, t('settings.upColor.green')))),
+        h(ShortcutField, {
+          label: t('settings.shortcut'), hint: t('settings.shortcut.hint'),
+          value: prefs.settings.shortcut,
+          onChange: combo => store.configure({ shortcut: combo }),
+        }),
+        h(ShortcutField, {
+          label: t('settings.tickerShortcut'), hint: t('settings.tickerShortcut.hint'),
+          value: prefs.settings.tickerShortcut,
+          onChange: combo => store.configure({ tickerShortcut: combo }),
+        }))),
     h(TickerSettings, { prefs, cached, store }),
     h('section', { className: 'sw-section' },
       h('h4', null, t('settings.data')),
-      h('div', { className: 'sw-setting' },
-        h('span', { className: 'sw-setting-label' }, t('settings.exportLabel')),
-        h('button', { type: 'button', className: 'sw-text', onClick: copyAll }, copied ? t('settings.copied') : t('settings.export'))),
-      h('textarea', {
-        className: 'sw-import', rows: 3, value: draft, placeholder: t('settings.importPlaceholder'),
-        'aria-label': t('settings.import'), onChange: e => setDraft(e.target.value),
-      }),
-      h('div', { className: 'sw-setting sw-setting-actions' },
-        h('button', { type: 'button', className: 'sw-text', disabled: !draft.trim(), onClick: runImport }, t('settings.importRun'))),
-      transfer && h('p', { className: 'sw-section-note', role: 'status' },
-        transfer.invalid ? t('settings.importInvalid')
-          : transfer.fallback ? t('settings.exportFallback')
-            : transfer.added === 0 && !transfer.skipped ? t('settings.importEmpty')
-              : t('settings.importResult', { added: transfer.added ?? 0, skipped: transfer.skipped ?? 0 }))),
+      h('div', { className: 'sw-section-body' },
+        h('div', { className: 'sw-setting' },
+          h('span', { className: 'sw-setting-label' }, t('settings.exportLabel')),
+          h('button', { type: 'button', className: 'sw-button', onClick: copyAll }, copied ? t('settings.copied') : t('settings.export'))),
+        h('textarea', {
+          className: 'sw-import', rows: 3, value: draft, placeholder: t('settings.importPlaceholder'),
+          'aria-label': t('settings.import'), onChange: e => setDraft(e.target.value),
+        }),
+        h('div', { className: 'sw-setting sw-setting-actions' },
+          h('button', { type: 'button', className: 'sw-button', disabled: !draft.trim(), onClick: runImport }, t('settings.importRun'))),
+        transfer && h('p', { className: 'sw-section-note', role: 'status' },
+          transfer.invalid ? t('settings.importInvalid')
+            : transfer.fallback ? t('settings.exportFallback')
+              : transfer.added === 0 && !transfer.skipped ? t('settings.importEmpty')
+                : t('settings.importResult', { added: transfer.added ?? 0, skipped: transfer.skipped ?? 0 })))),
     h('section', { className: 'sw-section' },
       h('h4', null, t('settings.stats')),
-      h('p', { className: 'sw-section-note' }, t('settings.statsValue', { opened: stats.opened, refreshes: stats.refreshes, failures: stats.failures }))),
+      h('div', { className: 'sw-section-body' },
+        h('p', { className: 'sw-section-note' }, t('settings.statsValue', { opened: stats.opened, refreshes: stats.refreshes, failures: stats.failures })))),
     h('p', { className: 'sw-settings-note' }, t('settings.source')),
     h('p', { className: 'sw-settings-note' }, t('settings.disclaimer')))
 }
-
 export function createPanel({ store, api, refresh, watchPanel }) {
   return function Panel({ useTabInfo, tabInfo }) {
     // DSH 0.3 injects the tab hook as `tabInfo`; 0.2 named it `useTabInfo`.
@@ -610,8 +641,10 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const state = React.useSyncExternalStore(store.subscribe, store.get)
     const localeVersion = React.useSyncExternalStore(strings.subscribe, strings.version)
     const [searching, setSearching] = React.useState(false)
+    const [searchClosing, setSearchClosing] = React.useState(false)
     const [showSettings, setShowSettings] = React.useState(false)
     const [selected, setSelected] = React.useState(null)
+    const [detailClosing, setDetailClosing] = React.useState(false)
     const [rowMenu, setRowMenu] = React.useState(null)
     const [pendingRemove, setPendingRemove] = React.useState(null)
     const [groupDraft, setGroupDraft] = React.useState(null)
@@ -644,14 +677,14 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       if (tab.visible) return watchPanel()
     }, [tab.visible])
     React.useEffect(() => {
-      if (searching) queryRef.current?.focus()
+      if (searching) queryRef.current?.focus({ preventScroll: true })
     }, [searching])
     React.useEffect(() => {
       if (!searching) return
       const outside = event => {
         if (searchRef.current?.contains(event.target)) return
-        if (event.target.closest?.('[data-search-field]')) return
-        setSearching(false)
+        if (event.target.closest?.('[data-search-field], .sw-search-box')) return
+        closeSearch()
       }
       document.addEventListener('pointerdown', outside, true)
       return () => document.removeEventListener('pointerdown', outside, true)
@@ -704,6 +737,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     React.useEffect(() => {
       if (selected && !rows.some(row => row.id === selected)) {
         setSelected(null)
+        setDetailClosing(false)
         setPendingRemove(null)
       }
     }, [rows, selected])
@@ -711,6 +745,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       const target = tab.visible ? tab.navigation?.params?.symbol : null
       if (!target) return
       setSelected(target)
+      setDetailClosing(false)
       const node = listRef.current?.querySelector('[data-symbol="' + target + '"]')
       node?.scrollIntoView({ block: 'nearest' })
     }, [tab.visible, tab.navigation?.revision])
@@ -721,20 +756,48 @@ export function createPanel({ store, api, refresh, watchPanel }) {
 
     function add(row) {
       if (store.add(row)) {
-        setQuery('')
-        setSearching(false)
+        closeSearch()
         void refresh()
       }
     }
 
-    function closeSearch() {
+    function finishCloseSearch() {
+      setSearchClosing(false)
       setQuery('')
       setSearching(false)
       queryRef.current?.blur()
     }
 
+    function closeSearch() {
+      if (searchClosing) return
+      if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) { finishCloseSearch(); return }
+      setSearchClosing(true)
+    }
+
+    React.useEffect(() => {
+      if (!searchClosing) return undefined
+      const timer = setTimeout(finishCloseSearch, 800)
+      return () => clearTimeout(timer)
+    }, [searchClosing])
+    React.useEffect(() => {
+      if (!searching && searchClosing) setSearchClosing(false)
+    }, [searching, searchClosing])
+    function requestCloseDetail() {
+      if (detailClosing) return
+      if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) { setSelected(null); setPendingRemove(null); return }
+      setPendingRemove(null)
+      setDetailClosing(true)
+    }
+
+    function finishCloseDetail() {
+      setDetailClosing(false)
+      setSelected(null)
+      setPendingRemove(null)
+    }
+
     function openRecent(id) {
       setSelected(id)
+      setDetailClosing(false)
       setPendingRemove(null)
       closeSearch()
     }
@@ -743,6 +806,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       if (id === activeGroup.id) return
       store.setActiveGroup(id)
       setSelected(null)
+      setDetailClosing(false)
       setPendingRemove(null)
       setRowMenu(null)
       setMoveMenu(null)
@@ -942,32 +1006,44 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       showSettings
         ? h('div', { className: 'sw-settings-scroll' }, h(SettingsView, { prefs, cached, stats, store, onDone: () => setShowSettings(false) }))
         : h(React.Fragment, null,
-          searching
-            ? h('div', { className: 'sw-toolbar sw-toolbar-search' },
-              h('div', { className: 'sw-search-box' },
-                icon('search'),
-                h('input', {
-                  type: 'search', className: 'sw-search-field', 'data-search-field': '',
-                  autoComplete: 'off', maxLength: 48, placeholder: t('search.placeholder'), 'aria-label': t('search.label'),
-                  value: query, ref: queryRef,
-                  onChange: event => setQuery(event.target.value),
-                  onKeyDown: event => {
-                    if (event.key === 'Escape') { event.stopPropagation(); closeSearch() }
-                    else if (event.key === 'Enter') {
-                      event.preventDefault()
-                      const first = [...candidates.values()].find(row => !watched.has(row.id))
-                      if (first) add(first)
-                    }
-                  },
-                }),
-                h(IconButton, { name: 'close', label: t('action.closeSearch'), onClick: closeSearch })))
-            : h('div', { className: 'sw-toolbar' },
-              h(IconButton, { name: 'search', label: t('action.search'), onClick: () => { setShowSettings(false); setSearching(true) } }),
-              h('div', { className: 'sw-spacer' }),
-              h(IconButton, { name: 'sort', label: t('sort.label'), active: sort !== 'manual' || editing, 'aria-expanded': Boolean(sortMenu), onClick: event => { if (sortMenu) setSortMenu(null); else openSortMenu(event.currentTarget) } }),
-              h(IconButton, { name: 'refresh', label: t('action.refresh'), disabled: loading || !rows.length, onClick: () => void refresh() }),
-              h(IconButton, { name: 'settings', label: t('action.settings'), active: showSettings, 'aria-expanded': showSettings, onClick: () => { setSearching(false); setShowSettings(!showSettings) } })),
+          h('div', { className: 'sw-toolbar' + (searching ? ' sw-toolbar-search' : '') },
+            h('div', {
+              className: 'sw-search-box', 'data-open': (searching && !searchClosing) || undefined,
+              onTransitionEnd: event => {
+                if (searchClosing && event.target === event.currentTarget && event.propertyName === 'max-width') finishCloseSearch()
+              },
+            },
+              h(IconButton, {
+                name: 'search', label: t('action.search'),
+                onClick: () => {
+                  if (searching) { if (searchClosing) setSearchClosing(false); queryRef.current?.focus({ preventScroll: true }) }
+                  else { setShowSettings(false); setSearchClosing(false); setSearching(true) }
+                },
+              }),
+              searching && h('input', {
+                type: 'search', className: 'sw-search-field', 'data-search-field': '',
+                autoComplete: 'off', maxLength: 48, placeholder: t('search.placeholder'), 'aria-label': t('search.label'),
+                value: query, ref: queryRef,
+                onChange: event => setQuery(event.target.value),
+                onKeyDown: event => {
+                  if (event.key === 'Escape') { event.stopPropagation(); closeSearch() }
+                  else if (event.key === 'Enter') {
+                    event.preventDefault()
+                    const first = [...candidates.values()].find(row => !watched.has(row.id))
+                    if (first) add(first)
+                  }
+                },
+              }),
+              searching && h(IconButton, { name: 'close', label: t('action.closeSearch'), onClick: closeSearch })),
+            !searching && h('div', { className: 'sw-spacer' }),
+            !searching && h(IconButton, { name: 'sort', label: t('sort.label'), active: sort !== 'manual' || editing, 'aria-expanded': Boolean(sortMenu), onClick: event => { if (sortMenu) setSortMenu(null); else openSortMenu(event.currentTarget) } }),
+            !searching && h(IconButton, { name: 'refresh', label: t('action.refresh'), disabled: loading || !rows.length, onClick: () => void refresh() }),
+            !searching && h(IconButton, { name: 'settings', label: t('action.settings'), active: showSettings, 'aria-expanded': showSettings, onClick: () => { setSearching(false); setShowSettings(!showSettings) } })),
           h('div', { className: 'sw-group-wrap' },
+            stripEdges.left && h('button', {
+              type: 'button', className: 'sw-strip-arrow sw-strip-left',
+              'aria-label': t('group.scrollBack'), onClick: () => scrollStrip(-1),
+            }, '‹'),
             h('div', { className: 'sw-group-tabs', ref: stripRef, onScroll: updateStripEdges },
               groups.map(group => h('button', {
                 key: group.id, type: 'button', className: 'sw-group-pill',
@@ -976,10 +1052,6 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 onClick: () => switchGroup(group.id),
                 onContextMenu: event => { event.preventDefault(); setGroupMenu({ id: group.id, x: event.clientX, y: event.clientY }) },
               }, h('span', null, groupName(group)), h('small', null, group.ids.length)))),
-            stripEdges.left && h('button', {
-              type: 'button', className: 'sw-strip-arrow sw-strip-left',
-              'aria-label': t('group.scrollBack'), onClick: () => scrollStrip(-1),
-            }, '‹'),
             stripEdges.right && h('button', {
               type: 'button', className: 'sw-strip-arrow sw-strip-right',
               'aria-label': t('group.scrollForward'), onClick: () => scrollStrip(1),
@@ -1026,7 +1098,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 onClick: () => { store.removeGroup(groupDelete); setGroupDelete(null) },
               }, t('group.deleteNamed', { name: groupName(target) })))
           })(),
-          searching && h('div', {
+          searching && !searchClosing && h('div', {
             className: 'sw-search-pop', role: 'dialog', 'aria-label': t('search.label'), ref: searchRef,
               style: { top: (popTop ?? 92) + 'px' },
           },
@@ -1092,7 +1164,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 editing, locked: row.id === prefs.pinned, dragging: dragId === row.id, onDragDown: startDrag,
                 detailId: 'sw-detail-' + row.id,
                 menuOpen: rowMenu?.rowId === row.id,
-                onSelect: id => { setSelected(id); setPendingRemove(null) },
+                onSelect: id => { setSelected(id); setDetailClosing(false); setPendingRemove(null) },
                 onContext: openRowMenu,
                 onMore: openRowMenuAt,
                 localeVersion,
@@ -1126,8 +1198,8 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             onTicker: prefs.ticker.includes(selectedRow.id),
             confirm: pendingRemove?.id === selectedRow.id,
             confirmScope: pendingRemove?.scope ?? 'group',
-            store, localeVersion,
-            onClose: () => { setSelected(null); setPendingRemove(null) },
+            store, localeVersion, closing: detailClosing, onClosed: finishCloseDetail,
+            onClose: requestCloseDetail,
             onRequestRemove: scope => setPendingRemove({ id: selectedRow.id, scope }),
             onCancelRemove: () => setPendingRemove(null),
             onMoveTo: (x, y) => openMoveMenu(selectedRow.id, x, y),
