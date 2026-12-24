@@ -296,4 +296,4 @@
 @media (prefers-reduced-motion: reduce) { .sw-undo-progress { animation: none; } }
 
 /* Row → detail "hero" flight: a clone of the clicked row that travels to the detail header. */
-.sw-hero-ghost {  position: absolute !important;  z-index: 95;  margin: 0 !important;  pointer-events: none;  border: 1px solid var(--sw-line);  border-radius: 9px;  background: var(--dsw-alias-bg-base, #fff);  box-shadow: 0 14px 34px #18243b2e;  overflow: hidden;  transform-origin: top left;  will-change: transform, opacity;}
+.sw-hero-ghost {  position: absolute !important;  z-index: 95;  margin: 0 !important;  pointer-events: none;  border: 1px solid var(--sw-line);  border-radius: 10px;  background: var(--sw-paper);  box-shadow: 0 14px 34px #18243b2e;  overflow: hidden;  will-change: left, top, width, height;}

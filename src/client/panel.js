@@ -275,39 +275,54 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       const panel = panelRef.current
       if (!hero || hero.id !== heroId || !panel) return undefined
       const detailEl = panel.querySelector('.sw-detail')
-      const head = detailEl?.querySelector('.sw-detail-head')
-      if (!detailEl || !head) {
+      if (!detailEl) {
         releaseHero()
         setHeroId(null)
         return undefined
       }
       const panelBox = panel.getBoundingClientRect()
-      const headBox = head.getBoundingClientRect()
-      const dx = headBox.left - panelBox.left - hero.from.left
-      const dy = headBox.top - panelBox.top - hero.from.top
-      const scale = Math.min(1, headBox.width / hero.from.width)
-      const flight = hero.ghost.animate([
-        { transform: 'translate(0px, 0px) scale(1)', opacity: 1, offset: 0 },
-        { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 1, offset: 0.8 },
-        { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 0, offset: 1 },
-      ], { duration: 780, easing: 'cubic-bezier(.22,.9,.25,1)', fill: 'both' })
+      const detailBox = detailEl.getBoundingClientRect()
+      const from = hero.from
+      const to = {
+        left: detailBox.left - panelBox.left,
+        top: detailBox.top - panelBox.top,
+        width: detailBox.width,
+        height: detailBox.height,
+      }
+      const total = 900
+      const shell = hero.ghost.animate([
+        { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px', borderRadius: '9px', boxShadow: '0 14px 34px #18243b2e', offset: 0, easing: 'cubic-bezier(.22,.85,.3,1)' },
+        { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: from.height + 'px', borderRadius: '10px', boxShadow: '0 14px 34px #18243b2e', offset: 0.42, easing: 'cubic-bezier(.24,.9,.3,1)' },
+        { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px', borderRadius: '10px', boxShadow: '0 0 0 rgba(0,0,0,0)', offset: 1 },
+      ], { duration: total, fill: 'both' })
+      const content = hero.ghost.querySelector('.sw-quote')
+      const fade = content?.animate([
+        { opacity: 1, offset: 0 },
+        { opacity: 1, offset: 0.34 },
+        { opacity: 0, offset: 0.65 },
+      ], { duration: total, easing: 'ease-out', fill: 'both' })
+      detailEl.style.pointerEvents = 'none'
       const reveal = detailEl.animate([
-        { opacity: 0, transform: 'translateY(10px) scale(.99)' },
-        { opacity: 1, transform: 'translateY(0) scale(1)' },
-      ], { duration: 380, delay: 200, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' })
+        { opacity: 0 },
+        { opacity: 1 },
+      ], { duration: 220, delay: total - 220, easing: 'ease-out', fill: 'backwards' })
       reveal.finished.catch(() => {})
-      hero.animations.push(flight, reveal)
+      hero.animations.push(shell, reveal, ...(fade ? [fade] : []))
       let active = true
       const settle = () => {
         if (!active || heroRef.current !== hero) return
         releaseHero()
+        detailEl.style.pointerEvents = ''
         setHeroId(current => (current === heroId ? null : current))
       }
-      flight.finished.then(settle, settle)
+      const finished = [shell.finished, reveal.finished, ...(fade ? [fade.finished] : [])].map(promise => promise.catch(() => {}))
+      Promise.all(finished).then(settle)
       return () => {
         active = false
-        flight.cancel()
+        shell.cancel()
         reveal.cancel()
+        fade?.cancel()
+        detailEl.style.pointerEvents = ''
         if (heroRef.current === hero) releaseHero()
       }
     }, [heroId, selected])
