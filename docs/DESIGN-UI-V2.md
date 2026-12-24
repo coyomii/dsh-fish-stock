@@ -55,17 +55,17 @@
 | 场景 | 属性 | 时长 / 曲线 |
 | --- | --- | --- |
 | 搜索框展开 / 收起 | `max-width` transition | 650ms / `cubic-bezier(.4,0,.2,1)` |
-| 分组胶囊切换 | indicator 的 `transform` + `width` transition | 360ms / `cubic-bezier(.22,1,.36,1)` |
-| 搜索弹层 | opacity + translateY | 340ms ease-out |
-| 工具栏图标回归 | opacity | 180ms ease-out |
-| 行 → 详情卡片（英雄转场） | 行克隆「轻抬」（圆角 / 边框 / 阴影 220ms），保持行高飞到卡片位置；同一时间列表与底栏平滑让位；落地后卡片向下展开，真实详情以 `clip-path` 自顶向下揭示，行内容与详情在 362ms 处交叉淡入淡出 | 900ms；飞行 378ms + 展开 522ms，`cubic-bezier(.4,0,.2,1)`。本地慢放预览把 `HERO_SLOW` 设为 10（整套 9000ms） |
-| 详情展开（无英雄来源时，如「最近查看」/外部导航） | height + opacity + padding + margin | 260ms / `cubic-bezier(.22,1,.36,1)` |
-| 详情收起 | 同上（`fill: forwards`） | 220ms / `cubic-bezier(.4,0,.2,1)` |
-| 现价变化闪烁 | background | 550ms ease-out |
+| 分组胶囊切换 | indicator 的 `transform` + `width` transition | 650ms / `cubic-bezier(.4,0,.2,1)` |
+| 搜索弹层 | opacity + translateY | 650ms / `cubic-bezier(.4,0,.2,1)` |
+| 工具栏图标回归 | opacity | 650ms / `cubic-bezier(.4,0,.2,1)` |
+| 行 → 详情卡片（英雄转场） | 行克隆「轻抬」（圆角 / 边框 / 阴影 159ms），保持行高飞到卡片位置；同一时间列表与底栏平滑让位；落地后卡片向下展开，真实详情以 `clip-path` 自顶向下揭示，行内容与详情在 261ms 处交叉淡入淡出 | 650ms；飞行 273ms + 展开 377ms，`cubic-bezier(.4,0,.2,1)`。本地慢放预览把 `HERO_SLOW` 设为 10（整套 6500ms） |
+| 详情展开（无英雄来源时，如「最近查看」/外部导航） | height + opacity + padding + margin | 650ms / `cubic-bezier(.4,0,.2,1)` |
+| 详情收起 | 同上（`fill: forwards`） | 650ms / `cubic-bezier(.4,0,.2,1)` |
+| 现价变化闪烁 | background | 650ms / `cubic-bezier(.4,0,.2,1)` |
 | 撤销倒计时 | scaleX 1 → 0 | 5s linear |
 | 悬停 / 按压 | color、background、border | ≤ 180ms |
 
-统一规则：优先动 `transform / opacity / height / max-width`，英雄转场额外动画少量几何属性（位置、宽高、`clip-path`、圆角、阴影）；`prefers-reduced-motion: reduce` 下全部关闭动画，英雄转场直接以原样展开详情；数据刷新除闪烁外不做动画。
+统一规则：主过渡统一为 650ms / `cubic-bezier(.4,0,.2,1)`（与搜索框展开一致）；悬停 / 按压这类即时反馈仍用 120–160ms。优先动 `transform / opacity / height / max-width`，英雄转场额外动画少量几何属性（位置、宽高、`clip-path`、圆角、阴影）；`prefers-reduced-motion: reduce` 下全部关闭动画，英雄转场直接以原样展开详情；数据刷新除闪烁外不做动画。
 
 ## 五、可访问性
 

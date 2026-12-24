@@ -39,7 +39,7 @@ export function useFlash(value) {
     if (shouldFlash(previous.current, value)) {
       previous.current = value
       setFlash(true)
-      const timer = setTimeout(() => setFlash(false), 550)
+      const timer = setTimeout(() => setFlash(false), 650)
       return () => clearTimeout(timer)
     }
     previous.current = value

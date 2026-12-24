@@ -22,7 +22,7 @@
 }
 .sw-search-box[data-open] { max-width: 100%; padding-right: 2px; }
 @media (prefers-reduced-motion: reduce) { .sw-search-box { transition: none; } }
-.sw-toolbar > .sw-icon-button { animation: sw-toolbar-in .18s ease-out both; }
+.sw-toolbar > .sw-icon-button { animation: sw-toolbar-in .65s cubic-bezier(.4,0,.2,1) both; }
 @keyframes sw-toolbar-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sw-toolbar > .sw-icon-button { animation: none; } }.sw-search-box:focus-within {
   border-color: color-mix(in srgb, var(--sw-accent) 55%, transparent);
@@ -33,7 +33,7 @@
 .sw-group-wrap {  flex: none;  position: relative;  display: flex;  align-items: center;  gap: 4px;  padding: 0 14px 6px;}
 .sw-group-tabs {  flex: 1 1 auto;  min-width: 0;  display: flex;  align-items: center;  gap: 4px;  overflow-x: auto;  scrollbar-width: none;  position: relative;}
 .sw-group-tabs::-webkit-scrollbar { display: none;}
-.sw-group-indicator {  position: absolute;  top: 0;  left: 0;  height: 26px;  border-radius: 999px;  background: var(--sw-accent);  pointer-events: none;  z-index: 0;  transition: transform .36s cubic-bezier(.22,1,.36,1), width .36s cubic-bezier(.22,1,.36,1);}
+.sw-group-indicator {  position: absolute;  top: 0;  left: 0;  height: 26px;  border-radius: 999px;  background: var(--sw-accent);  pointer-events: none;  z-index: 0;  transition: transform .65s cubic-bezier(.4,0,.2,1), width .65s cubic-bezier(.4,0,.2,1);}
 @media (prefers-reduced-motion: reduce) { .sw-group-indicator { transition: none;} }
 .sw-strip-arrow {  flex: none;  width: 22px;  height: 24px;  padding: 0;  border: 0;  border-radius: 7px;  display: inline-flex;  align-items: center;  justify-content: center;  background: transparent;  color: var(--sw-muted);  font-size: 18px;  line-height: 1;  cursor: pointer;}
 .sw-strip-arrow:hover { color: var(--sw-fg);  background: var(--sw-paper);}
@@ -52,7 +52,7 @@
 .sw-group-name::placeholder { color: var(--sw-muted); }
 .sw-group-name:hover { border-color: var(--sw-line); background: var(--sw-paper); }
 .sw-group-name:focus { border-color: var(--sw-accent); background: var(--sw-paper); outline: none; }
-.sw-group-pill {  position: relative;  z-index: 1;  flex: none;  display: inline-flex;  align-items: center;  gap: 4px;  height: 26px;  padding: 0 10px;  border-radius: 999px;  border: 1px solid var(--sw-line);  background: var(--dsw-alias-bg-base, #fff);  color: var(--sw-fg);  font-size: 12px;  white-space: nowrap;  transition: background-color .16s ease, color .16s ease;}
+.sw-group-pill {  position: relative;  z-index: 1;  flex: none;  display: inline-flex;  align-items: center;  gap: 4px;  height: 26px;  padding: 0 10px;  border-radius: 999px;  border: 1px solid var(--sw-line);  background: var(--dsw-alias-bg-base, #fff);  color: var(--sw-fg);  font-size: 12px;  white-space: nowrap;  transition: background-color .16s ease, color .65s cubic-bezier(.4,0,.2,1);}
 .sw-group-pill small { font-size: 10px;  opacity: .6;  font-variant-numeric: tabular-nums;}
 .sw-group-pill:hover { background: var(--sw-paper);}
 .sw-group-pill[data-active] {  background: var(--sw-accent);  border-color: var(--sw-accent);  color: var(--dsw-alias-label-primary-foreground, #fff);} .sw-group-pill[data-active] small { opacity: .82;}
@@ -129,7 +129,7 @@
 .sw-move[data-side="up"] .sw-move-pct { color: var(--sw-up);}
 .sw-move[data-side="down"] .sw-move-pct { color: var(--sw-down);}
 .sw-move[data-side="flat"] .sw-move-pct { color: var(--sw-muted);}
-.sw-row[data-flash] .sw-price { animation: sw-value-flash .55s ease-out;}
+.sw-row[data-flash] .sw-price { animation: sw-value-flash .65s cubic-bezier(.4,0,.2,1);}
 @keyframes sw-value-flash {  from { background: color-mix(in srgb, var(--sw-accent) 18%, transparent);}
   to { background: transparent;}
 }
@@ -262,7 +262,7 @@
 @container (min-width: 340px) {  .sw-row, .sw-columns { --sw-price-w: 80px; --sw-move-w: 72px; --sw-gap-w: 10px; }
   .sw-name, .sw-price, .sw-move-pct { font-size: 14.5px; }
 }
-.sw-search-pop { animation: sw-search-pop-in .34s ease-out both; }
+.sw-search-pop { animation: sw-search-pop-in .65s cubic-bezier(.4,0,.2,1) both; }
 @keyframes sw-search-pop-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .sw-search-pop { animation: none; } }
 
