@@ -285,7 +285,7 @@ export function createStore(rawStorage) {
       if (id === DEFAULT_GROUP || !target) return false
       const groups = prefs.groups
         .filter(group => group.id !== id)
-        .map(group => group.id === DEFAULT_GROUP ? { ...group, ids: [...group.ids, ...target.ids] } : group)
+        .map(group => group.id === DEFAULT_GROUP ? { ...group, ids: [...new Set([...group.ids, ...target.ids])] } : group)
       return save({
         ...prefs, groups,
         activeGroup: prefs.activeGroup === id ? DEFAULT_GROUP : prefs.activeGroup,

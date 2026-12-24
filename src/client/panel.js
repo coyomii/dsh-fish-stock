@@ -734,7 +734,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const watched = new Set(activeGroup.ids)
     const membershipsOf = id => groups.filter(group => group.ids.includes(id)).length
     const rowsById = new Map(prefs.rows.map(row => [row.id, row]))
-    const baseRows = activeGroup.ids.map(id => rowsById.get(id)).filter(Boolean)
+    const baseRows = [...new Set(activeGroup.ids)].map(id => rowsById.get(id)).filter(Boolean)
     const position = new Map(activeGroup.ids.map((id, index) => [id, index]))
     const rowIndex = new Map(prefs.rows.map((row, position) => [row.id, position]))
     const rows = sortRows(baseRows, { sort, cached, pinned: prefs.pinned, order: rowIndex })

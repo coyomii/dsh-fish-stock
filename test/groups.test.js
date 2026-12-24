@@ -251,3 +251,14 @@ test('removeMany with group scope keeps stocks that are still in another group',
   assert.equal(prefs.rows.length, 1)
   assert.equal(store.removeMany([], 'all'), false)
 })
+
+test('deleting a group does not duplicate a stock that is also in the default group', () => {
+  const store = createStore(memoryStorage())
+  store.add(item)
+  const tech = store.createGroup('科技')
+  store.add(item)
+  store.removeGroup(tech.id)
+  const prefs = store.get().prefs
+  assert.deepEqual(prefs.groups[0].ids, [item.id])
+  assert.equal(prefs.rows.length, 1)
+})
