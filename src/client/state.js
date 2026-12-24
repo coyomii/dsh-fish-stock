@@ -219,6 +219,46 @@ export function createStore(rawStorage) {
       }
       return true
     },
+    removeMany(ids, scope = 'all') {
+      const { prefs } = state
+      const picked = new Set(Array.isArray(ids) ? ids : [])
+      if (!picked.size) return false
+      const source = prefs.groups.find(group => group.id === prefs.activeGroup)
+      const groups = prefs.groups.map(group => (scope === 'all' || group.id === source?.id)
+        ? { ...group, ids: group.ids.filter(member => !picked.has(member)) }
+        : group)
+      const remaining = new Set(groups.flatMap(group => group.ids))
+      const rows = prefs.rows.filter(row => remaining.has(row.id))
+      if (!save({
+        ...prefs, rows, groups,
+        pinned: remaining.has(prefs.pinned) ? prefs.pinned : null,
+        ticker: prefs.ticker.filter(tick => remaining.has(tick)),
+      })) return false
+      const cached = activeCache(rows, {})
+      const live = { ...state.live }
+      for (const id of picked) delete live[id]
+      writeCache(cached)
+      patch({ cached, live })
+      return true
+    },
+    /** Snapshot before a destructive action so the panel can offer Undo for a few seconds. */
+    capture() {
+      return {
+        prefs: JSON.parse(JSON.stringify(state.prefs)),
+        cached: JSON.parse(JSON.stringify(state.cached)),
+      }
+    },
+    restore(snapshot) {
+      if (!snapshot?.prefs) return false
+      const prefs = cleanPrefs(snapshot.prefs)
+      if (!save(prefs)) return false
+      const incoming = { ...(snapshot.cached ?? {}) }
+      for (const [id, quote] of Object.entries(state.cached)) incoming[id] = quote
+      const cached = activeCache(prefs.rows, incoming)
+      writeCache(cached)
+      patch({ cached })
+      return true
+    },
     createGroup(name, stockId = null) {
       const { prefs } = state
       const clean = cleanGroupName(name)
@@ -262,13 +302,21 @@ export function createStore(rawStorage) {
       const { prefs } = state
       const target = prefs.groups.find(group => group.id === id)
       if (id === DEFAULT_GROUP || !target) return false
-      const groups = prefs.groups
-        .filter(group => group.id !== id)
-        .map(group => group.id === DEFAULT_GROUP ? { ...group, ids: [...group.ids, ...target.ids] } : group)
-      return save({
-        ...prefs, groups,
+      const groups = prefs.groups.filter(group => group.id !== id)
+      const remaining = new Set(groups.flatMap(group => group.ids))
+      const rows = prefs.rows.filter(row => remaining.has(row.id))
+      if (!save({
+        ...prefs, groups, rows,
         activeGroup: prefs.activeGroup === id ? DEFAULT_GROUP : prefs.activeGroup,
-      })
+        pinned: remaining.has(prefs.pinned) ? prefs.pinned : null,
+        ticker: prefs.ticker.filter(tick => remaining.has(tick)),
+      })) return false
+      const cached = activeCache(rows, {})
+      const live = { ...state.live }
+      for (const row of prefs.rows) if (!remaining.has(row.id)) delete live[row.id]
+      writeCache(cached)
+      patch({ cached, live })
+      return true
     },
     setGroupOrder(ids) {
       const { prefs } = state

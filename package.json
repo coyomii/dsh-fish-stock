@@ -1,6 +1,6 @@
 {
   "name": "dsh-fish-stock",
-  "version": "1.1.9",
+  "version": "1.1.10",
   "type": "module",
   "description": "DSH股票行情助手 — DeepSeek Harness 右侧栏自选行情：A 股/指数/港股、分组与自定义排序、对话栏固定行情；Host 直连新浪/腾讯，不消耗模型额度。",
   "license": "MIT",
