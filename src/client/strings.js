@@ -201,8 +201,8 @@ const zh = {
   'settings.stats': '本机统计',
   'settings.statsValue': '打开 {opened} 次 · 刷新 {refreshes} 次 · 失败 {failures} 次',
 
-  'batch.enter': '批量删除…',
-  'batch.title': '批量删除',
+  'batch.enter': '批量删除股票',
+  'batch.title': '批量删除股票',
   'batch.count': '已选 {count} 只',
   'batch.all': '全选',
   'batch.none': '取消全选',
@@ -211,7 +211,7 @@ const zh = {
   'batch.confirmNote': '会从所有分组和对话栏固定里一并移除。',
   'batch.confirmYes': '确认删除',
   'batch.tip': '点击股票勾选，可多选',
-  'batch.enterSettings': '批量删除股票…',}
+}
 
 const en = {
   'tab.title': 'Stock watch',
@@ -409,8 +409,8 @@ const en = {
   'settings.stats': 'This client',
   'settings.statsValue': 'Opened {opened} · refreshed {refreshes} · failed {failures}',
 
-  'batch.enter': 'Batch remove…',
-  'batch.title': 'Batch remove',
+  'batch.enter': 'Batch remove stocks',
+  'batch.title': 'Batch remove stocks',
   'batch.count': '{count} selected',
   'batch.all': 'Select all',
   'batch.none': 'Clear selection',
@@ -419,7 +419,7 @@ const en = {
   'batch.confirmNote': 'They will be removed from every group and from the composer pins.',
   'batch.confirmYes': 'Remove',
   'batch.tip': 'Click stocks to select them',
-  'batch.enterSettings': 'Batch remove stocks…',}
+}
 
 const DICTS = { zh, en }
 let dictionary = zh
