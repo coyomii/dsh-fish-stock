@@ -253,6 +253,7 @@ const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, pi
     'data-selected': selected || undefined, 'data-pinned': pinned || undefined, 'data-flash': flash || undefined,
     'data-editing': editing || undefined, 'data-locked': locked || undefined, 'data-dragging': dragging || undefined,
     'data-batch': batching || undefined, 'data-picked': picked || undefined,
+    onClick: batching ? () => onPick(row.id) : undefined,
   },
   batching && h('span', { className: 'sw-batch-check', 'data-on': picked || undefined, 'aria-hidden': true }, picked ? icon('check') : null),
   editing && h('button', {
@@ -264,7 +265,7 @@ const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, pi
   h('button', {
     type: 'button', className: 'sw-quote', 'aria-current': selected || undefined, 'aria-label': name, 'aria-pressed': batching ? Boolean(picked) : undefined,
     'aria-expanded': selected, 'aria-controls': selected ? detailId : undefined,
-    onClick: () => { if (editing) return; if (batching) onPick(row.id); else onSelect(row.id) },
+    onClick: () => { if (editing || batching) return; onSelect(row.id) },
     onContextMenu: event => { event.preventDefault(); event.stopPropagation(); if (!editing && !batching) onContext(row, event) },
   },
   h('span', { className: 'sw-identity' },
@@ -1255,7 +1256,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                   h('button', { type: 'button', className: 'sw-text sw-danger', onClick: confirmBatchDelete }, t('batch.confirmYes'))))
               : h('div', { className: 'sw-foot sw-foot-batch', role: 'status' },
                 h('span', null, t('batch.tip')),
-                h('button', { type: 'button', className: 'sw-group-ok', disabled: !batchPicked.size, onClick: () => setBatchConfirm(true) }, t('batch.delete'))))
+                h('button', { type: 'button', className: 'sw-group-ok sw-batch-delete', disabled: !batchPicked.size, onClick: () => setBatchConfirm(true) }, t('batch.delete'))))
             : editing
             ? h('div', { className: 'sw-foot sw-foot-edit', role: 'status' },
               h('span', null, t('order.editing')),
