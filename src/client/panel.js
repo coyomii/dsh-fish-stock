@@ -464,7 +464,7 @@ function ShortcutField({ label, hint, value, onChange }) {
 }
 
 /** Group management in settings, using the same row grammar as the ticker list. */
-function GroupsSection({ prefs, store, onBatch }) {
+function GroupsSection({ prefs, store }) {
   const [name, setName] = React.useState('')
   const [confirming, setConfirming] = React.useState(null)
   const [notice, setNotice] = React.useState(null)
@@ -542,11 +542,7 @@ function GroupsSection({ prefs, store, onBatch }) {
             name: 'plus', label: t('group.add'),
             disabled: !name.trim() || full, onClick: addGroup,
           }))),
-        h('button', {
-          type: 'button', className: 'sw-batch-entry',
-          disabled: !(groups.find(group => group.id === prefs.activeGroup)?.ids.length),
-          onClick: onBatch,
-        }, t('batch.enterSettings'), h('span', { 'aria-hidden': true }, '›')),
+
       target && h('p', { className: 'sw-section-note sw-group-confirm-line', role: 'alert' },
         h('span', null, t('group.deleteConfirm', { name: groupLabel(target), count: target.ids.length, target: groupLabel(groups[0]) })),
         h('button', { type: 'button', className: 'sw-text', onClick: () => setConfirming(null) }, t('action.cancel')),
@@ -561,7 +557,7 @@ function GroupsSection({ prefs, store, onBatch }) {
       full && h('p', { className: 'sw-section-note' }, t('error.groupLimit', { count: MAX_GROUPS })),
       notice && h('p', { className: 'sw-section-note', role: 'status' }, notice)))
 }
-function SettingsView({ prefs, cached, stats, store, onDone, onBatch }) {
+function SettingsView({ prefs, cached, stats, store, onDone }) {
   const [draft, setDraft] = React.useState('')
   const [transfer, setTransfer] = React.useState(null)
   const [copied, setCopied] = React.useState(false)
@@ -591,7 +587,7 @@ function SettingsView({ prefs, cached, stats, store, onDone, onBatch }) {
       h('h3', null, t('settings.title')),
       h('div', { className: 'sw-spacer' }),
       h('button', { type: 'button', className: 'sw-text sw-settings-done', onClick: onDone }, t('settings.done'))),
-    h(GroupsSection, { prefs, store, onBatch }),
+    h(GroupsSection, { prefs, store }),
     h('section', { className: 'sw-section' },
       h('h4', null, t('settings.quote')),
       h('div', { className: 'sw-section-body' },
@@ -1066,7 +1062,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     return h('section', { className: 'sw-panel', 'data-stock-watch': '', 'data-batch': batching || undefined, 'data-up-color': prefs.settings.upColor, 'aria-label': t('panel.label'), ref: panelRef },
       h('style', null, stylesheet),
       showSettings
-        ? h('div', { className: 'sw-settings-scroll' }, h(SettingsView, { prefs, cached, stats, store, onDone: () => setShowSettings(false), onBatch: startBatch }))
+        ? h('div', { className: 'sw-settings-scroll' }, h(SettingsView, { prefs, cached, stats, store, onDone: () => setShowSettings(false) }))
         : h(React.Fragment, null,
           batching
             ? h('div', { className: 'sw-toolbar sw-toolbar-batch' },
@@ -1131,8 +1127,12 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             }, icon('plus')),
             h('button', {
               type: 'button', className: 'sw-group-more',
-              title: t('group.manage'), 'aria-label': t('group.manage'),
-              onClick: () => { setSearching(false); setShowSettings(true) },
+              title: t('group.manage'), 'aria-label': t('group.manage'), 'aria-haspopup': 'menu', 'aria-expanded': Boolean(groupMenu),
+              onClick: event => {
+                if (groupMenu) { setGroupMenu(null); return }
+                const box = event.currentTarget.getBoundingClientRect()
+                setGroupMenu({ id: activeGroup.id, x: Math.max(6, box.right - 168), y: box.bottom + 4, anchor: event.currentTarget })
+              },
             }, '⋯')),
           h('div', { className: 'sw-breadth-row', ref: breadthRef },
             h('div', {
@@ -1318,6 +1318,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 { key: 'sep', separator: true },
                 { key: 'delete', label: t('group.delete'), danger: true, disabled: group.id === DEFAULT_GROUP, onSelect: () => setGroupDelete(group.id) },
               ],
+              anchor: groupMenu.anchor ?? null,
               onClose: () => setGroupMenu(null),
             })
           })(),
