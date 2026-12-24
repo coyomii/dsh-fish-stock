@@ -58,7 +58,7 @@
 | 分组胶囊切换 | indicator 的 `transform` + `width` transition | 360ms / `cubic-bezier(.22,1,.36,1)` |
 | 搜索弹层 | opacity + translateY | 340ms ease-out |
 | 工具栏图标回归 | opacity | 180ms ease-out |
-| 行 → 详情卡片（英雄转场） | 行克隆 `transform`/`opacity` 飞到详情头部并淡出；详情卡片 fade + translateY 接棒 | 460ms / `cubic-bezier(.22,.9,.25,1)`；详情 300ms（延迟 130ms） |
+| 行 → 详情卡片（英雄转场） | 行克隆 `transform`/`opacity` 飞到详情头部并淡出；详情卡片 fade + translateY 接棒 | 780ms / `cubic-bezier(.22,.9,.25,1)`；详情 380ms（延迟 200ms） |
 | 详情展开 | height + opacity + padding + margin | 260ms / `cubic-bezier(.22,1,.36,1)` |
 | 详情收起 | 同上（`fill: forwards`） | 220ms / `cubic-bezier(.4,0,.2,1)` |
 | 现价变化闪烁 | background | 550ms ease-out |

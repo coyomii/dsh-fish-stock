@@ -288,13 +288,13 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       const scale = Math.min(1, headBox.width / hero.from.width)
       const flight = hero.ghost.animate([
         { transform: 'translate(0px, 0px) scale(1)', opacity: 1, offset: 0 },
-        { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 1, offset: 0.78 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 1, offset: 0.8 },
         { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 0, offset: 1 },
-      ], { duration: 460, easing: 'cubic-bezier(.22,.9,.25,1)', fill: 'both' })
+      ], { duration: 780, easing: 'cubic-bezier(.22,.9,.25,1)', fill: 'both' })
       const reveal = detailEl.animate([
         { opacity: 0, transform: 'translateY(10px) scale(.99)' },
         { opacity: 1, transform: 'translateY(0) scale(1)' },
-      ], { duration: 300, delay: 130, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' })
+      ], { duration: 380, delay: 200, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' })
       reveal.finished.catch(() => {})
       hero.animations.push(flight, reveal)
       let active = true
