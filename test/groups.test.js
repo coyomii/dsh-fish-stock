@@ -76,7 +76,7 @@ test('duplicate names gain a suffix and renaming keeps them unique', () => {
   assert.equal(store.get().prefs.groups.find(group => group.id === first.id).name, '科创板')
 })
 
-test('deleting a group moves its stocks into the default group', () => {
+test('deleting a group drops stocks that are only in that group', () => {
   const store = createStore(memoryStorage())
   const tech = store.createGroup('科技')
   store.add(item)
@@ -86,7 +86,8 @@ test('deleting a group moves its stocks into the default group', () => {
   store.removeGroup(tech.id)
   const prefs = store.get().prefs
   assert.deepEqual(prefs.groups.map(group => group.id), [DEFAULT_GROUP])
-  assert.deepEqual(prefs.groups[0].ids, [item.id, hk.id])
+  assert.deepEqual(prefs.groups[0].ids, [])
+  assert.equal(prefs.rows.length, 0)
   assert.equal(prefs.activeGroup, DEFAULT_GROUP)
 })
 
@@ -188,15 +189,19 @@ test('duplicate group names get a suffix and empty names are refused', () => {
   assert.equal(store.renameGroup(first.id, ''), false)
 })
 
-test('deleting a group returns its stocks to the default group', () => {
+test('deleting a group keeps stocks that also live in another group', () => {
   const store = createStore(memoryStorage())
   store.add(item)
   const group = store.createGroup('科技')
   store.add(hk)
+  store.setActiveGroup(DEFAULT_GROUP)
+  store.add(hk)
+  store.setActiveGroup(group.id)
   assert.equal(store.removeGroup(group.id), true)
   const prefs = store.get().prefs
   assert.equal(prefs.groups.length, 1)
   assert.deepEqual(prefs.groups[0].ids, [item.id, hk.id])
+  assert.equal(prefs.rows.length, 2)
   assert.equal(prefs.activeGroup, 'default')
 })
 test('groups reorder without moving the default group', () => {
@@ -218,4 +223,47 @@ test('a group cannot take the default position or move past the edge', () => {
   assert.equal(store.moveGroup(only.id, -1), false)
   assert.equal(store.moveGroup(only.id, 1), false)
   assert.deepEqual(store.get().prefs.groups.map(group => group.name), ['', '科技'])
+})
+test('removeMany drops every picked stock from all groups, pins and ticker', () => {
+  const store = createStore(memoryStorage())
+  store.add(item)
+  store.add(hk)
+  store.add(third)
+  const tech = store.createGroup('科技')
+  store.add(item)
+  store.setActiveGroup(DEFAULT_GROUP)
+  store.pin(item.id)
+  store.toggleTicker(hk.id)
+  assert.equal(store.removeMany([item.id, hk.id], 'all'), true)
+  const prefs = store.get().prefs
+  assert.deepEqual(prefs.rows.map(row => row.id), [third.id])
+  assert.deepEqual(prefs.groups[0].ids, [third.id])
+  assert.deepEqual(prefs.groups.find(group => group.id === tech.id).ids, [])
+  assert.equal(prefs.pinned, null)
+  assert.deepEqual(prefs.ticker, [])
+})
+
+test('removeMany with group scope keeps stocks that are still in another group', () => {
+  const store = createStore(memoryStorage())
+  store.add(item)
+  const tech = store.createGroup('科技')
+  store.add(item)
+  store.setActiveGroup(DEFAULT_GROUP)
+  assert.equal(store.removeMany([item.id], 'group'), true)
+  const prefs = store.get().prefs
+  assert.deepEqual(prefs.groups[0].ids, [])
+  assert.deepEqual(prefs.groups.find(group => group.id === tech.id).ids, [item.id])
+  assert.equal(prefs.rows.length, 1)
+  assert.equal(store.removeMany([], 'all'), false)
+})
+
+test('deleting a group does not duplicate a stock that is also in the default group', () => {
+  const store = createStore(memoryStorage())
+  store.add(item)
+  const tech = store.createGroup('科技')
+  store.add(item)
+  store.removeGroup(tech.id)
+  const prefs = store.get().prefs
+  assert.deepEqual(prefs.groups[0].ids, [item.id])
+  assert.equal(prefs.rows.length, 1)
 })
