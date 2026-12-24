@@ -464,7 +464,7 @@ function ShortcutField({ label, hint, value, onChange }) {
 }
 
 /** Group management in settings, using the same row grammar as the ticker list. */
-function GroupsSection({ prefs, store }) {
+function GroupsSection({ prefs, store, onBatch }) {
   const [name, setName] = React.useState('')
   const [confirming, setConfirming] = React.useState(null)
   const [notice, setNotice] = React.useState(null)
@@ -542,6 +542,11 @@ function GroupsSection({ prefs, store }) {
             name: 'plus', label: t('group.add'),
             disabled: !name.trim() || full, onClick: addGroup,
           }))),
+        h('button', {
+          type: 'button', className: 'sw-batch-entry',
+          disabled: !(groups.find(group => group.id === prefs.activeGroup)?.ids.length),
+          onClick: onBatch,
+        }, t('batch.enterSettings'), h('span', { 'aria-hidden': true }, '›')),
       target && h('p', { className: 'sw-section-note sw-group-confirm-line', role: 'alert' },
         h('span', null, t('group.deleteConfirm', { name: groupLabel(target), count: target.ids.length, target: groupLabel(groups[0]) })),
         h('button', { type: 'button', className: 'sw-text', onClick: () => setConfirming(null) }, t('action.cancel')),
@@ -556,7 +561,7 @@ function GroupsSection({ prefs, store }) {
       full && h('p', { className: 'sw-section-note' }, t('error.groupLimit', { count: MAX_GROUPS })),
       notice && h('p', { className: 'sw-section-note', role: 'status' }, notice)))
 }
-function SettingsView({ prefs, cached, stats, store, onDone }) {
+function SettingsView({ prefs, cached, stats, store, onDone, onBatch }) {
   const [draft, setDraft] = React.useState('')
   const [transfer, setTransfer] = React.useState(null)
   const [copied, setCopied] = React.useState(false)
@@ -586,7 +591,7 @@ function SettingsView({ prefs, cached, stats, store, onDone }) {
       h('h3', null, t('settings.title')),
       h('div', { className: 'sw-spacer' }),
       h('button', { type: 'button', className: 'sw-text sw-settings-done', onClick: onDone }, t('settings.done'))),
-    h(GroupsSection, { prefs, store }),
+    h(GroupsSection, { prefs, store, onBatch }),
     h('section', { className: 'sw-section' },
       h('h4', null, t('settings.quote')),
       h('div', { className: 'sw-section-body' },
@@ -1061,7 +1066,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     return h('section', { className: 'sw-panel', 'data-stock-watch': '', 'data-batch': batching || undefined, 'data-up-color': prefs.settings.upColor, 'aria-label': t('panel.label'), ref: panelRef },
       h('style', null, stylesheet),
       showSettings
-        ? h('div', { className: 'sw-settings-scroll' }, h(SettingsView, { prefs, cached, stats, store, onDone: () => setShowSettings(false) }))
+        ? h('div', { className: 'sw-settings-scroll' }, h(SettingsView, { prefs, cached, stats, store, onDone: () => setShowSettings(false), onBatch: startBatch }))
         : h(React.Fragment, null,
           batching
             ? h('div', { className: 'sw-toolbar sw-toolbar-batch' },

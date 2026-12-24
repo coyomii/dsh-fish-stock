@@ -210,7 +210,8 @@ const zh = {
   'batch.confirm': '从自选删除 {count} 只股票？',
   'batch.confirmNote': '会从所有分组和对话栏固定里一并移除。',
   'batch.confirmYes': '确认删除',
-  'batch.tip': '点击股票勾选，可多选',}
+  'batch.tip': '点击股票勾选，可多选',
+  'batch.enterSettings': '批量删除股票…',}
 
 const en = {
   'tab.title': 'Stock watch',
@@ -417,7 +418,8 @@ const en = {
   'batch.confirm': 'Remove {count} stocks from the watchlist?',
   'batch.confirmNote': 'They will be removed from every group and from the composer pins.',
   'batch.confirmYes': 'Remove',
-  'batch.tip': 'Click stocks to select them',}
+  'batch.tip': 'Click stocks to select them',
+  'batch.enterSettings': 'Batch remove stocks…',}
 
 const DICTS = { zh, en }
 let dictionary = zh
