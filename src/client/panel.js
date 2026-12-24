@@ -298,7 +298,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       const from = hero.from
       const panelBox = panel.getBoundingClientRect()
       const detailBox = detailEl.getBoundingClientRect()
-      const HERO_SLOW = 10 // local preview: 10× slower than the normal 900ms
+      const HERO_SLOW = 1 // 1 = normal 900ms hero; set to 10 for a slow inspection preview
       const total = 900 * HERO_SLOW
       let animations = []
 
