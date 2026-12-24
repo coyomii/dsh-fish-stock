@@ -37,7 +37,7 @@ export function Detail({
     const animation = el.animate([
       { height: '0px', opacity: 0, paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px', marginTop: '0px', marginBottom: '0px', marginLeft: '0px', marginRight: '0px' },
       { height: height + 'px', opacity: 1, paddingTop: '12px', paddingBottom: '14px', borderTopWidth: '1px', marginTop: '8px', marginBottom: '10px', marginLeft: '12px', marginRight: '12px' },
-    ], { duration: 650, easing: 'cubic-bezier(.4,0,.2,1)' })
+    ], { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' })
     animation.finished.then(() => { el.style.overflow = '' }).catch(() => {})
   }, [])
   React.useEffect(() => {
@@ -49,11 +49,11 @@ export function Detail({
     const animation = el.animate([
       { height: height + 'px', opacity: 1, paddingTop: '12px', paddingBottom: '14px', borderTopWidth: '1px', marginTop: '8px', marginBottom: '10px', marginLeft: '12px', marginRight: '12px' },
       { height: '0px', opacity: 0, paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px', marginTop: '0px', marginBottom: '0px', marginLeft: '0px', marginRight: '0px' },
-    ], { duration: 650, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' })
+    ], { duration: 220, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' })
     let done = false
     const finish = () => { if (done) return; done = true; onClosed?.() }
     animation.finished.then(finish, () => {})
-    const timer = setTimeout(finish, 800)
+    const timer = setTimeout(finish, 400)
     return () => { clearTimeout(timer); animation.cancel(); el.style.overflow = '' }
   }, [closing])
   const requestMove = React.useCallback(() => {

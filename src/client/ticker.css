@@ -114,7 +114,7 @@
 .sw-ticker-chip:hover .sw-ticker-x,
 .sw-ticker-chip:focus-within .sw-ticker-x { display: block; }
 
-.sw-ticker-chip[data-flash] { animation: sw-chip-flash .65s cubic-bezier(.4,0,.2,1); }
+.sw-ticker-chip[data-flash] { animation: sw-chip-flash .55s ease-out; }
 @keyframes sw-chip-flash {
   from { box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary, #3565b6) 55%, transparent); }
   to { box-shadow: 0 0 0 2px transparent; }
