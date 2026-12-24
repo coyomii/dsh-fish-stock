@@ -238,7 +238,7 @@ function rowActions({ row, pinned, position, length, tickerIndex, tickerLength, 
   return actions
 }
 
-const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, pinned, editing, locked, dragging, detailId, menuOpen, onSelect, onContext, onMore, onDragDown, localeVersion }) {
+const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, pinned, editing, locked, dragging, detailId, menuOpen, batching, picked, onSelect, onContext, onMore, onDragDown, onPick, localeVersion }) {
   const flash = useFlash(quote?.last)
   const now = Date.now()
   const currentSession = quote ? sameSession(quote.quoteAt, now) : false
@@ -252,7 +252,9 @@ const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, pi
     className: 'sw-row', 'data-symbol': row.id,
     'data-selected': selected || undefined, 'data-pinned': pinned || undefined, 'data-flash': flash || undefined,
     'data-editing': editing || undefined, 'data-locked': locked || undefined, 'data-dragging': dragging || undefined,
+    'data-batch': batching || undefined, 'data-picked': picked || undefined,
   },
+  batching && h('span', { className: 'sw-batch-check', 'data-on': picked || undefined, 'aria-hidden': true }, picked ? icon('check') : null),
   editing && h('button', {
     type: 'button', className: 'sw-drag-handle', tabIndex: -1,
     title: t('order.editing'), 'aria-label': t('order.editing'),
@@ -260,10 +262,10 @@ const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, pi
     onPointerDown: event => { if (!locked) onDragDown(row, event) },
   }, '⋮⋮'),
   h('button', {
-    type: 'button', className: 'sw-quote', 'aria-current': selected || undefined, 'aria-label': name,
+    type: 'button', className: 'sw-quote', 'aria-current': selected || undefined, 'aria-label': name, 'aria-pressed': batching ? Boolean(picked) : undefined,
     'aria-expanded': selected, 'aria-controls': selected ? detailId : undefined,
-    onClick: () => { if (!editing) onSelect(row.id) },
-    onContextMenu: event => { event.preventDefault(); event.stopPropagation(); if (!editing) onContext(row, event) },
+    onClick: () => { if (editing) return; if (batching) onPick(row.id); else onSelect(row.id) },
+    onContextMenu: event => { event.preventDefault(); event.stopPropagation(); if (!editing && !batching) onContext(row, event) },
   },
   h('span', { className: 'sw-identity' },
     h('span', { className: 'sw-name', title: name }, name),
@@ -274,7 +276,7 @@ const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, pi
   h('span', { className: 'sw-move', 'data-side': direction(currentSession ? quote?.changePct : null), title: previousSession },
     h('span', { className: 'sw-move-pct' }, pctText),
     h('span', { className: 'sw-move-amount' }, amountText))),
-  !editing && h('button', {
+  !editing && !batching && h('button', {
     type: 'button', className: 'sw-row-actions', 'aria-haspopup': 'menu', 'aria-expanded': menuOpen || undefined,
     title: t('action.more'), 'aria-label': t('action.more'),
     onClick: event => { event.stopPropagation(); onMore(row, event.currentTarget) },
@@ -284,6 +286,8 @@ const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selected, pi
   && previous.selected === next.selected
   && previous.pinned === next.pinned
   && previous.editing === next.editing
+  && previous.batching === next.batching
+  && previous.picked === next.picked
   && previous.locked === next.locked
   && previous.dragging === next.dragging
   && previous.menuOpen === next.menuOpen
@@ -659,6 +663,9 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const [editing, setEditing] = React.useState(false)
     const [draftOrder, setDraftOrder] = React.useState([])
     const [dragId, setDragId] = React.useState(null)
+    const [batching, setBatching] = React.useState(false)
+    const [batchPicked, setBatchPicked] = React.useState(() => new Set())
+    const [batchConfirm, setBatchConfirm] = React.useState(false)
     const [hint, setHint] = React.useState(null)
     const dragRef = React.useRef(null)
     const hintTimer = React.useRef(null)
@@ -733,6 +740,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const groupName = groupLabel
     const breadth = summarizeQuotes(rows, cached)
     const selectedRow = rows.find(row => row.id === selected) ?? null
+    const allBatchPicked = rows.length > 0 && rows.every(row => batchPicked.has(row.id))
 
     React.useEffect(() => {
       if (selected && !rows.some(row => row.id === selected)) {
@@ -812,6 +820,55 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       setMoveMenu(null)
       setGroupMenu(null)
       setGroupDelete(null)
+      setBatching(false)
+      setBatchPicked(new Set())
+      setBatchConfirm(false)
+    }
+
+    function startBatch() {
+      setBatching(true)
+      setBatchPicked(new Set())
+      setBatchConfirm(false)
+      setSelected(null)
+      setDetailClosing(false)
+      setPendingRemove(null)
+      setShowSettings(false)
+      setSearching(false)
+      setSearchClosing(false)
+      setRowMenu(null)
+      setGroupMenu(null)
+      setSortMenu(null)
+      setMoveMenu(null)
+      setGroupDelete(null)
+      setGroupDraft(null)
+      if (editing) cancelOrderEdit()
+    }
+
+    function stopBatch() {
+      setBatching(false)
+      setBatchPicked(new Set())
+      setBatchConfirm(false)
+    }
+
+    function toggleBatchPick(id) {
+      setBatchPicked(current => {
+        const next = new Set(current)
+        if (next.has(id)) next.delete(id)
+        else next.add(id)
+        return next
+      })
+      setBatchConfirm(false)
+    }
+
+    function toggleBatchAll() {
+      setBatchPicked(current => current.size >= rows.length ? new Set() : new Set(rows.map(row => row.id)))
+      setBatchConfirm(false)
+    }
+
+    function confirmBatchDelete() {
+      const ids = [...batchPicked].filter(id => rowsById.has(id))
+      if (!ids.length || !store.removeMany(ids, 'all')) return
+      stopBatch()
     }
 
     function startCreate(moveStockId = null) {
@@ -1001,12 +1058,19 @@ export function createPanel({ store, api, refresh, watchPanel }) {
 
     React.useEffect(() => { setRowMenu(null) }, [showSettings, searching])
 
-    return h('section', { className: 'sw-panel', 'data-stock-watch': '', 'data-up-color': prefs.settings.upColor, 'aria-label': t('panel.label'), ref: panelRef },
+    return h('section', { className: 'sw-panel', 'data-stock-watch': '', 'data-batch': batching || undefined, 'data-up-color': prefs.settings.upColor, 'aria-label': t('panel.label'), ref: panelRef },
       h('style', null, stylesheet),
       showSettings
         ? h('div', { className: 'sw-settings-scroll' }, h(SettingsView, { prefs, cached, stats, store, onDone: () => setShowSettings(false) }))
         : h(React.Fragment, null,
-          h('div', { className: 'sw-toolbar' + (searching ? ' sw-toolbar-search' : '') },
+          batching
+            ? h('div', { className: 'sw-toolbar sw-toolbar-batch' },
+              h('button', { type: 'button', className: 'sw-text sw-batch-cancel', onClick: stopBatch }, '‹ ' + t('action.cancel')),
+              h('span', { className: 'sw-batch-title' }, t('batch.title')),
+              h('span', { className: 'sw-batch-count' }, t('batch.count', { count: batchPicked.size })),
+              h('div', { className: 'sw-spacer' }),
+              h('button', { type: 'button', className: 'sw-text', onClick: toggleBatchAll }, allBatchPicked ? t('batch.none') : t('batch.all')))
+            : h('div', { className: 'sw-toolbar' + (searching ? ' sw-toolbar-search' : '') },
             h('div', {
               className: 'sw-search-box', 'data-open': (searching && !searchClosing) || undefined,
               onTransitionEnd: event => {
@@ -1167,6 +1231,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 onSelect: id => { setSelected(id); setDetailClosing(false); setPendingRemove(null) },
                 onContext: openRowMenu,
                 onMore: openRowMenuAt,
+                batching, picked: batchPicked.has(row.id), onPick: toggleBatchPick,
                 localeVersion,
               })))
               : h('div', { className: 'sw-empty' },
@@ -1176,7 +1241,17 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 h('div', { className: 'sw-seeds' }, SEEDS.map(row => h('button', {
                   key: row.id, className: 'sw-pick', type: 'button', onClick: () => add(row),
                 }, h('span', null, row.name), icon('plus')))))),
-          editing
+          batching
+            ? (batchConfirm
+              ? h('div', { className: 'sw-foot sw-foot-batch sw-foot-confirm', role: 'alert' },
+                h('span', null, t('batch.confirm', { count: batchPicked.size }) + ' ' + t('batch.confirmNote')),
+                h('div', { className: 'sw-foot-actions' },
+                  h('button', { type: 'button', className: 'sw-text', onClick: () => setBatchConfirm(false) }, t('action.cancel')),
+                  h('button', { type: 'button', className: 'sw-text sw-danger', onClick: confirmBatchDelete }, t('batch.confirmYes'))))
+              : h('div', { className: 'sw-foot sw-foot-batch', role: 'status' },
+                h('span', null, t('batch.tip')),
+                h('button', { type: 'button', className: 'sw-group-ok', disabled: !batchPicked.size, onClick: () => setBatchConfirm(true) }, t('batch.delete'))))
+            : editing
             ? h('div', { className: 'sw-foot sw-foot-edit', role: 'status' },
               h('span', null, t('order.editing')),
               h('div', { className: 'sw-foot-actions' },
@@ -1234,6 +1309,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 { key: 'rename', label: t('group.rename'), onSelect: () => startRename(group) },
                 { key: 'left', label: t('group.moveLeft'), disabled: group.id === DEFAULT_GROUP || index <= 1, onSelect: () => store.moveGroup(group.id, -1) },
                 { key: 'right', label: t('group.moveRight'), disabled: group.id === DEFAULT_GROUP || index >= groups.length - 1, onSelect: () => store.moveGroup(group.id, 1) },
+                { key: 'batch', label: t('batch.enter'), disabled: group.ids.length === 0, onSelect: () => { if (group.id !== activeGroup.id) switchGroup(group.id); startBatch() } },
                 { key: 'sep', separator: true },
                 { key: 'delete', label: t('group.delete'), danger: true, disabled: group.id === DEFAULT_GROUP, onSelect: () => setGroupDelete(group.id) },
               ],

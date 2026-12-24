@@ -264,3 +264,16 @@
 .sw-search-pop { animation: sw-search-pop-in .34s ease-out both; }
 @keyframes sw-search-pop-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .sw-search-pop { animation: none; } }
+
+/* Batch remove selection mode. */
+.sw-toolbar-batch { gap: 8px; }
+.sw-batch-title { font-size: 12.5px; font-weight: 600; }
+.sw-batch-count { font-size: 11px; color: var(--sw-muted); font-variant-numeric: tabular-nums; }
+.sw-row[data-batch] { padding-left: 40px; }
+.sw-panel[data-batch] .sw-columns { padding-left: 40px; }
+.sw-batch-check { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--sw-fg) 30%, transparent); color: transparent; }
+.sw-batch-check svg { width: 11px; height: 11px; }
+.sw-batch-check[data-on] { background: var(--sw-accent); border-color: var(--sw-accent); color: var(--dsw-alias-label-primary-foreground, #fff); }
+.sw-row[data-picked] { background: color-mix(in srgb, var(--sw-accent) 8%, transparent); }
+.sw-row[data-picked]:hover { background: color-mix(in srgb, var(--sw-accent) 12%, transparent); }
+.sw-foot-confirm { background: color-mix(in srgb, var(--sw-red) 8%, var(--sw-paper)); }

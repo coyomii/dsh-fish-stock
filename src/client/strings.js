@@ -200,7 +200,17 @@ const zh = {
   'settings.disclaimer': '行情仅供个人参考，不构成投资建议。',
   'settings.stats': '本机统计',
   'settings.statsValue': '打开 {opened} 次 · 刷新 {refreshes} 次 · 失败 {failures} 次',
-}
+
+  'batch.enter': '批量删除…',
+  'batch.title': '批量删除',
+  'batch.count': '已选 {count} 只',
+  'batch.all': '全选',
+  'batch.none': '取消全选',
+  'batch.delete': '删除所选',
+  'batch.confirm': '从自选删除 {count} 只股票？',
+  'batch.confirmNote': '会从所有分组和对话栏固定里一并移除。',
+  'batch.confirmYes': '确认删除',
+  'batch.tip': '点击股票勾选，可多选',}
 
 const en = {
   'tab.title': 'Stock watch',
@@ -397,7 +407,17 @@ const en = {
   'settings.disclaimer': 'Quotes are for personal reference only and are not investment advice.',
   'settings.stats': 'This client',
   'settings.statsValue': 'Opened {opened} · refreshed {refreshes} · failed {failures}',
-}
+
+  'batch.enter': 'Batch remove…',
+  'batch.title': 'Batch remove',
+  'batch.count': '{count} selected',
+  'batch.all': 'Select all',
+  'batch.none': 'Clear selection',
+  'batch.delete': 'Remove selected',
+  'batch.confirm': 'Remove {count} stocks from the watchlist?',
+  'batch.confirmNote': 'They will be removed from every group and from the composer pins.',
+  'batch.confirmYes': 'Remove',
+  'batch.tip': 'Click stocks to select them',}
 
 const DICTS = { zh, en }
 let dictionary = zh

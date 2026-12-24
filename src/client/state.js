@@ -219,7 +219,28 @@ export function createStore(rawStorage) {
       }
       return true
     },
-    createGroup(name, stockId = null) {
+    removeMany(ids, scope = 'all') {
+      const { prefs } = state
+      const picked = new Set(Array.isArray(ids) ? ids : [])
+      if (!picked.size) return false
+      const source = prefs.groups.find(group => group.id === prefs.activeGroup)
+      const groups = prefs.groups.map(group => (scope === 'all' || group.id === source?.id)
+        ? { ...group, ids: group.ids.filter(member => !picked.has(member)) }
+        : group)
+      const remaining = new Set(groups.flatMap(group => group.ids))
+      const rows = prefs.rows.filter(row => remaining.has(row.id))
+      if (!save({
+        ...prefs, rows, groups,
+        pinned: remaining.has(prefs.pinned) ? prefs.pinned : null,
+        ticker: prefs.ticker.filter(tick => remaining.has(tick)),
+      })) return false
+      const cached = activeCache(rows, {})
+      const live = { ...state.live }
+      for (const id of picked) delete live[id]
+      writeCache(cached)
+      patch({ cached, live })
+      return true
+    },    createGroup(name, stockId = null) {
       const { prefs } = state
       const clean = cleanGroupName(name)
       if (!clean) return null
