@@ -749,8 +749,9 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       if (confirm.type === 'group') {
         const target = groups.find(group => group.id === confirm.id)
         if (!target) return null
+        const exclusive = target.ids.filter(id => !groups.some(group => group.id !== target.id && group.ids.includes(id))).length
         return {
-          text: t('group.deleteConfirm', { name: groupLabel(target), count: target.ids.length, target: groupLabel(groups[0]) }),
+          text: t('group.deleteConfirm', { name: groupLabel(target), count: exclusive, target: groupLabel(groups[0]) }),
           run: () => { store.removeGroup(confirm.id); setConfirm(null); showHint(t('group.deleted', { name: groupLabel(target) })) },
         }
       }
@@ -1298,8 +1299,8 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 groupCount: groups.length,
                 memberships: membershipsOf(row.id),
                 store,
-                onRemove: () => { setSelected(row.id); setConfirm({ type: 'remove', id: row.id, scope: 'group' }) },
-                onRemoveAll: () => { setSelected(row.id); setConfirm({ type: 'remove', id: row.id, scope: 'all' }) },
+                onRemove: () => setConfirm({ type: 'remove', id: row.id, scope: 'group' }),
+                onRemoveAll: () => setConfirm({ type: 'remove', id: row.id, scope: 'all' }),
                 onMoveTo: () => openMoveMenu(row.id, rowMenu.x, rowMenu.y),
               }),
               onClose: closeRowMenu,

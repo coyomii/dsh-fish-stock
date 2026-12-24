@@ -283,13 +283,21 @@ export function createStore(rawStorage) {
       const { prefs } = state
       const target = prefs.groups.find(group => group.id === id)
       if (id === DEFAULT_GROUP || !target) return false
-      const groups = prefs.groups
-        .filter(group => group.id !== id)
-        .map(group => group.id === DEFAULT_GROUP ? { ...group, ids: [...new Set([...group.ids, ...target.ids])] } : group)
-      return save({
-        ...prefs, groups,
+      const groups = prefs.groups.filter(group => group.id !== id)
+      const remaining = new Set(groups.flatMap(group => group.ids))
+      const rows = prefs.rows.filter(row => remaining.has(row.id))
+      if (!save({
+        ...prefs, groups, rows,
         activeGroup: prefs.activeGroup === id ? DEFAULT_GROUP : prefs.activeGroup,
-      })
+        pinned: remaining.has(prefs.pinned) ? prefs.pinned : null,
+        ticker: prefs.ticker.filter(tick => remaining.has(tick)),
+      })) return false
+      const cached = activeCache(rows, {})
+      const live = { ...state.live }
+      for (const row of prefs.rows) if (!remaining.has(row.id)) delete live[row.id]
+      writeCache(cached)
+      patch({ cached, live })
+      return true
     },
     setGroupOrder(ids) {
       const { prefs } = state
