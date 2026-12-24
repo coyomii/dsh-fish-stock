@@ -235,6 +235,18 @@ export function createPanel({ store, api, refresh, watchPanel }) {
         try { animation.cancel() } catch { /* already finished */ }
       }
       hero.ghost.remove()
+      if (hero.row) hero.row.style.opacity = ''
+      if (hero.detail) {
+        const style = hero.detail.style
+        style.height = ''
+        style.marginTop = ''
+        style.paddingTop = ''
+        style.paddingBottom = ''
+        style.overflow = ''
+        style.pointerEvents = ''
+        style.position = ''
+        style.zIndex = ''
+      }
     }
 
     function startHero(id, element) {
@@ -244,6 +256,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       const panel = panelRef.current
       const row = element?.closest?.('.sw-row')
       if (!panel || !row) return
+      const alreadyOpen = Boolean(panel.querySelector('.sw-detail'))
       const box = row.getBoundingClientRect()
       const panelBox = panel.getBoundingClientRect()
       const ghost = row.cloneNode(true)
@@ -262,8 +275,9 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       ghost.style.width = box.width + 'px'
       ghost.style.height = box.height + 'px'
       panel.appendChild(ghost)
+      row.style.opacity = '0'
       heroRef.current = {
-        id, ghost, animations: [],
+        id, ghost, row, animations: [], mode: alreadyOpen ? 'switch' : 'open',
         from: { left: box.left - panelBox.left, top: box.top - panelBox.top, width: box.width, height: box.height },
       }
       setHeroId(id)
@@ -280,62 +294,103 @@ export function createPanel({ store, api, refresh, watchPanel }) {
         setHeroId(null)
         return undefined
       }
+
+      const from = hero.from
       const panelBox = panel.getBoundingClientRect()
       const detailBox = detailEl.getBoundingClientRect()
-      const from = hero.from
+      const total = 900
+      let animations = []
+
+      // getComputedStyle is live: read the natural metrics before overriding them.
+      const computedStyle = getComputedStyle(detailEl)
+      const marginTop0 = parseFloat(computedStyle.marginTop) || 0
+      const paddingTop0 = parseFloat(computedStyle.paddingTop) || 0
+      const paddingBottom0 = parseFloat(computedStyle.paddingBottom) || 0
+      const full = detailBox.height
       const to = {
-        left: detailBox.left - panelBox.left,
-        top: detailBox.top - panelBox.top,
-        width: detailBox.width,
-        height: detailBox.height,
+        left: detailBox.left - panelBox.left, top: detailBox.top - panelBox.top,
+        width: detailBox.width, height: full,
       }
-      const HERO_SLOW = 10 // local preview: 10× slower than the normal 900ms
-      const total = 900 * HERO_SLOW
-      const shell = hero.ghost.animate([
-        { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px', borderRadius: '9px', boxShadow: '0 14px 34px #18243b2e', offset: 0, easing: 'cubic-bezier(.22,.85,.3,1)' },
-        { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: from.height + 'px', borderRadius: '10px', boxShadow: '0 14px 34px #18243b2e', offset: 0.42, easing: 'cubic-bezier(.24,.9,.3,1)' },
-        { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px', borderRadius: '10px', boxShadow: '0 0 0 rgba(0,0,0,0)', offset: 1 },
-      ], { duration: total, fill: 'both' })
-      const content = hero.ghost.querySelector('.sw-quote')
-      const fade = content?.animate([
-        { opacity: 1, offset: 0 },
-        { opacity: 1, offset: 0.18 },
-        { opacity: 0, offset: 0.38 },
-      ], { duration: total, easing: 'ease-out', fill: 'both' })
+      const h0 = Math.min(from.height, full)
+      const T1 = Math.round(total * 0.42)
+      const T2 = total - T1
+      const ease = 'cubic-bezier(.4,0,.2,1)'
+      const ghostStyle = getComputedStyle(hero.ghost)
+      hero.detail = detailEl
+      detailEl.style.overflow = 'hidden'
       detailEl.style.pointerEvents = 'none'
       detailEl.style.position = 'relative'
       detailEl.style.zIndex = '96'
-      const expand = detailEl.animate([
-        { clipPath: `inset(0px 0px ${Math.max(0, to.height - from.height)}px 0px)` },
+
+      if (hero.mode === 'open') {
+        // Reserve the sheet's space while the row is still flying: the list and footer
+        // make room smoothly instead of jumping when the card lands.
+        detailEl.style.height = '0px'
+        detailEl.style.marginTop = '0px'
+        detailEl.style.paddingTop = '0px'
+        detailEl.style.paddingBottom = '0px'
+        animations.push(detailEl.animate([
+          { height: '0px', marginTop: '0px', paddingTop: '0px', paddingBottom: '0px' },
+          { height: full + 'px', marginTop: marginTop0 + 'px', paddingTop: paddingTop0 + 'px', paddingBottom: paddingBottom0 + 'px' },
+        ], { duration: T1, easing: ease, fill: 'both' }))
+      }
+
+      // The clicked row lifts off: its square, transparent box rounds and gains the card's shadow.
+      animations.push(hero.ghost.animate([
+        {
+          backgroundColor: getComputedStyle(hero.row).backgroundColor, borderColor: 'rgba(0, 0, 0, 0)', borderWidth: '0px',
+          borderRadius: '0px', boxShadow: '0 0 0 rgba(0, 0, 0, 0)',
+        },
+        {
+          backgroundColor: ghostStyle.backgroundColor, borderColor: ghostStyle.borderTopColor, borderWidth: '1px',
+          borderRadius: '10px', boxShadow: '0 14px 34px #18243b2e',
+        },
+      ], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' }))
+
+      // Fly to the sheet's top-left corner keeping the row height, then unfold to the full card.
+      animations.push(hero.ghost.animate([
+        { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px' },
+        { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: h0 + 'px' },
+      ], { duration: T1, easing: ease, fill: 'both' }))
+      animations.push(hero.ghost.animate([
+        { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: h0 + 'px', boxShadow: '0 14px 34px #18243b2e' },
+        { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: full + 'px', boxShadow: '0 0 0 rgba(0, 0, 0, 0)' },
+      ], { duration: T2, delay: T1, easing: ease, fill: 'forwards' }))
+      // The real sheet sits above the shell and is unclipped from the top, so its facts
+      // appear as the card grows (no empty shell followed by a pop).
+      animations.push(detailEl.animate([
+        { clipPath: `inset(0px 0px ${Math.max(0, full - h0)}px 0px)` },
         { clipPath: 'inset(0px 0px 0px 0px)' },
-      ], { duration: Math.round(total * 0.58), delay: Math.round(total * 0.42), easing: 'cubic-bezier(.24,.9,.3,1)', fill: 'both' })
-      const show = detailEl.animate([
-        { opacity: 0 },
-        { opacity: 1 },
-      ], { duration: 90 * HERO_SLOW, delay: Math.round(total * 0.39), easing: 'ease-out', fill: 'both' })
-      expand.finished.catch(() => {})
-      show.finished.catch(() => {})
-      hero.animations.push(shell, expand, show, ...(fade ? [fade] : []))
+      ], { duration: T2, delay: T1, easing: ease, fill: 'both' }))
+      const showStart = T1 - 16
+      animations.push(detailEl.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 150, delay: showStart, easing: 'ease-out', fill: 'both',
+      }))
+      const content = hero.ghost.querySelector('.sw-quote')
+      const fade = content?.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 96, delay: showStart - 96, easing: 'ease-in', fill: 'both',
+      })
+      if (fade) animations.push(fade)
+
+      const revealRow = hero.row.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 180, delay: Math.round(total * 0.42), fill: 'both',
+      })
+      animations.push(revealRow)
+      hero.animations = animations
+
       let active = true
       const settle = () => {
         if (!active || heroRef.current !== hero) return
         releaseHero()
-        detailEl.style.pointerEvents = ''
-        detailEl.style.zIndex = ''
-        detailEl.style.position = ''
         setHeroId(current => (current === heroId ? null : current))
       }
-      const finished = [shell.finished, expand.finished, show.finished, ...(fade ? [fade.finished] : [])].map(promise => promise.catch(() => {}))
+      const finished = animations.map(animation => animation.finished.catch(() => {}))
       Promise.all(finished).then(settle)
       return () => {
         active = false
-        shell.cancel()
-        expand.cancel()
-        show.cancel()
-        fade?.cancel()
-        detailEl.style.pointerEvents = ''
-        detailEl.style.zIndex = ''
-        detailEl.style.position = ''
+        for (const animation of animations) {
+          try { animation.cancel() } catch { /* already finished */ }
+        }
         if (heroRef.current === hero) releaseHero()
       }
     }, [heroId, selected])
@@ -790,7 +845,8 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 detailId: 'sw-detail-' + row.id,
                 menuOpen: rowMenu?.rowId === row.id,
                 onSelect: (id, element) => {
-                  startHero(id, element)
+                  // Re-clicking the selected row keeps the card as-is instead of replaying the flight.
+                  if (id !== selected || detailClosing) startHero(id, element)
                   setSelected(id)
                   setDetailClosing(false)
                   setConfirm(null)

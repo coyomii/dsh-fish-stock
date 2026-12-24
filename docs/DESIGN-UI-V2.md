@@ -58,14 +58,14 @@
 | 分组胶囊切换 | indicator 的 `transform` + `width` transition | 360ms / `cubic-bezier(.22,1,.36,1)` |
 | 搜索弹层 | opacity + translateY | 340ms ease-out |
 | 工具栏图标回归 | opacity | 180ms ease-out |
-| 行 → 详情卡片（英雄转场） | 行克隆先飞到详情卡片位置（前 42%）并保持行高；随后卡片外框向下展开，真实详情用 `clip-path` 从顶部逐步揭示；行内容淡出后卡片内容接上 | 900ms / 两段 ease-out；clip-path 展开 522ms（延迟 378ms）。本地预览可把 `HERO_SLOW` 设为 10（整套 10× → 9000ms）观察细节 |
-| 详情展开 | height + opacity + padding + margin | 260ms / `cubic-bezier(.22,1,.36,1)` |
+| 行 → 详情卡片（英雄转场） | 行克隆「轻抬」（圆角 / 边框 / 阴影 220ms），保持行高飞到卡片位置；同一时间列表与底栏平滑让位；落地后卡片向下展开，真实详情以 `clip-path` 自顶向下揭示，行内容与详情在 362ms 处交叉淡入淡出 | 900ms；飞行 378ms + 展开 522ms，`cubic-bezier(.4,0,.2,1)` |
+| 详情展开（无英雄来源时，如「最近查看」/外部导航） | height + opacity + padding + margin | 260ms / `cubic-bezier(.22,1,.36,1)` |
 | 详情收起 | 同上（`fill: forwards`） | 220ms / `cubic-bezier(.4,0,.2,1)` |
 | 现价变化闪烁 | background | 550ms ease-out |
 | 撤销倒计时 | scaleX 1 → 0 | 5s linear |
 | 悬停 / 按压 | color、background、border | ≤ 180ms |
 
-统一规则：只动 `transform / opacity / height / max-width` 等少量属性；`prefers-reduced-motion: reduce` 下全部关闭动画；数据刷新除闪烁外不做动画。
+统一规则：优先动 `transform / opacity / height / max-width`，英雄转场额外动画少量几何属性（位置、宽高、`clip-path`、圆角、阴影）；`prefers-reduced-motion: reduce` 下全部关闭动画，英雄转场直接以原样展开详情；数据刷新除闪烁外不做动画。
 
 ## 五、可访问性
 
