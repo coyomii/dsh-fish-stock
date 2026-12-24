@@ -647,6 +647,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const [showSettings, setShowSettings] = React.useState(false)
     const [selected, setSelected] = React.useState(null)
     const [confirm, setConfirm] = React.useState(null)
+    const [undo, setUndo] = React.useState(null)
     const [detailClosing, setDetailClosing] = React.useState(false)
     const [rowMenu, setRowMenu] = React.useState(null)
     const [groupDraft, setGroupDraft] = React.useState(null)
@@ -743,7 +744,11 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       if (confirm.type === 'remove') {
         return {
           text: confirm.scope === 'all' ? t('row.confirmAll') : t('row.confirm'),
-          run: () => { store.remove(confirm.id, confirm.scope); setConfirm(null) },
+          run: () => {
+            const snapshot = store.capture()
+            if (store.remove(confirm.id, confirm.scope)) setUndo({ message: t('undo.removed'), snapshot, key: Date.now() })
+            setConfirm(null)
+          },
         }
       }
       if (confirm.type === 'group') {
@@ -752,7 +757,11 @@ export function createPanel({ store, api, refresh, watchPanel }) {
         const exclusive = target.ids.filter(id => !groups.some(group => group.id !== target.id && group.ids.includes(id))).length
         return {
           text: t('group.deleteConfirm', { name: groupLabel(target), count: exclusive, target: groupLabel(groups[0]) }),
-          run: () => { store.removeGroup(confirm.id); setConfirm(null); showHint(t('group.deleted', { name: groupLabel(target) })) },
+          run: () => {
+            const snapshot = store.capture()
+            if (store.removeGroup(confirm.id)) setUndo({ message: t('undo.groupRemoved', { name: groupLabel(target) }), snapshot, key: Date.now() })
+            setConfirm(null)
+          },
         }
       }
       if (confirm.type === 'batch') {
@@ -764,6 +773,15 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       return null
     })()
     const cancelConfirm = React.useCallback(() => setConfirm(null), [])
+    const undoDelete = React.useCallback(() => {
+      if (!undo) return
+      if (store.restore(undo.snapshot)) setUndo(null)
+    }, [undo, store])
+    React.useEffect(() => {
+      if (!undo) return undefined
+      const timer = setTimeout(() => setUndo(null), 5000)
+      return () => clearTimeout(timer)
+    }, [undo])
     React.useEffect(() => {
       if (selected && !rows.some(row => row.id === selected)) {
         setSelected(null)
@@ -889,7 +907,10 @@ export function createPanel({ store, api, refresh, watchPanel }) {
 
     function confirmBatchDelete() {
       const ids = [...batchPicked].filter(id => rowsById.has(id))
-      if (!ids.length || !store.removeMany(ids, 'all')) return
+      if (!ids.length) return
+      const snapshot = store.capture()
+      if (!store.removeMany(ids, 'all')) return
+      setUndo({ message: t('undo.batchRemoved', { count: ids.length }), snapshot, key: Date.now() })
       stopBatch()
     }
 
@@ -1348,6 +1369,6 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             items.push({ key: 'sep', separator: true })
             items.push({ key: 'new', label: t('group.moveToNew'), onSelect: () => startCreate(stockId) })
             return h(Menu, { x: moveMenu.x, y: moveMenu.y, items, onClose: () => setMoveMenu(null) })
-          })()), confirmView && h(ConfirmBar, { view: confirmView, onCancel: cancelConfirm }))
+          })()), confirmView && h(ConfirmBar, { view: confirmView, onCancel: cancelConfirm }), undo && h('div', { key: undo.key, className: 'sw-undo', role: 'status' }, h('span', { className: 'sw-undo-text' }, undo.message), h('button', { type: 'button', className: 'sw-undo-action', onClick: undoDelete }, t('undo.action')), h('span', { className: 'sw-undo-progress', 'aria-hidden': true })))
   }
 }

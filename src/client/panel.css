@@ -281,3 +281,11 @@
 .sw-confirmbar-actions { display: flex;  justify-content: flex-end;  align-items: center;  gap: 6px;}
 .sw-panel button.sw-confirmbar-ok { flex: none;  height: 28px;  padding: 0 12px;  border: 0;  border-radius: 7px;  background: var(--sw-red);  color: var(--dsw-alias-label-primary-foreground, #fff);  font-size: 12px;  font-weight: 600;}
 .sw-panel button.sw-confirmbar-ok:hover { filter: brightness(1.08);}
+/* Undo toast after destructive actions (5 s). */
+.sw-undo { position: absolute;  left: 8px;  right: 8px;  bottom: 8px;  z-index: 75;  display: flex;  align-items: center;  gap: 8px;  padding: 8px 8px 9px 12px;  border: 1px solid var(--sw-line);  border-radius: 10px;  background: var(--dsw-alias-bg-base, #fff);  box-shadow: 0 10px 28px #18243b2e;  font-size: 12px;  overflow: hidden;}
+.sw-undo-text { flex: 1;  min-width: 0;}
+.sw-panel button.sw-undo-action { flex: none;  height: 26px;  padding: 0 10px;  border: 0;  border-radius: 6px;  background: color-mix(in srgb, var(--sw-accent) 12%, transparent);  color: var(--sw-accent);  font-weight: 600;}
+.sw-panel button.sw-undo-action:hover { background: color-mix(in srgb, var(--sw-accent) 20%, transparent);}
+.sw-undo-progress { position: absolute;  left: 0;  bottom: 0;  height: 2px;  width: 100%;  background: var(--sw-accent);  transform-origin: left;  animation: sw-undo-countdown 5s linear forwards;}
+@keyframes sw-undo-countdown { from { transform: scaleX(1);} to { transform: scaleX(0);} }
+@media (prefers-reduced-motion: reduce) { .sw-undo-progress { animation: none; } }

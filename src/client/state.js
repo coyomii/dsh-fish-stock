@@ -240,7 +240,26 @@ export function createStore(rawStorage) {
       writeCache(cached)
       patch({ cached, live })
       return true
-    },    createGroup(name, stockId = null) {
+    },
+    /** Snapshot before a destructive action so the panel can offer Undo for a few seconds. */
+    capture() {
+      return {
+        prefs: JSON.parse(JSON.stringify(state.prefs)),
+        cached: JSON.parse(JSON.stringify(state.cached)),
+      }
+    },
+    restore(snapshot) {
+      if (!snapshot?.prefs) return false
+      const prefs = cleanPrefs(snapshot.prefs)
+      if (!save(prefs)) return false
+      const incoming = { ...(snapshot.cached ?? {}) }
+      for (const [id, quote] of Object.entries(state.cached)) incoming[id] = quote
+      const cached = activeCache(prefs.rows, incoming)
+      writeCache(cached)
+      patch({ cached })
+      return true
+    },
+    createGroup(name, stockId = null) {
       const { prefs } = state
       const clean = cleanGroupName(name)
       if (!clean) return null
