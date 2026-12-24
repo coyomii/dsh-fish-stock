@@ -46,6 +46,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const dragRef = React.useRef(null)
     const hintTimer = React.useRef(null)
     const [stripEdges, setStripEdges] = React.useState({ left: false, right: false })
+    const [groupIndicator, setGroupIndicator] = React.useState(null)
     const queryRef = React.useRef(null)
     const stripRef = React.useRef(null)
     const listRef = React.useRef(null)
@@ -436,19 +437,35 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       const right = node.scrollLeft + node.clientWidth < node.scrollWidth - 1
       setStripEdges(current => (current.left === left && current.right === right ? current : { left, right }))
     }, [])
+    const measureGroupIndicator = React.useCallback(() => {
+      const strip = stripRef.current
+      const active = strip?.querySelector('.sw-group-pill[data-active]')
+      if (!strip || !active) {
+        setGroupIndicator(null)
+        return
+      }
+      const stripBox = strip.getBoundingClientRect()
+      const box = active.getBoundingClientRect()
+      const next = {
+        left: Math.round((box.left - stripBox.left + strip.scrollLeft) * 100) / 100,
+        width: Math.round(box.width * 100) / 100,
+      }
+      setGroupIndicator(current => (current && current.left === next.left && current.width === next.width ? current : next))
+    }, [])
 
     const scrollStrip = React.useCallback(direction => {
       stripRef.current?.scrollBy({ left: direction * 96, behavior: 'smooth' })
     }, [])
 
     React.useLayoutEffect(() => { updateStripEdges() })
+    React.useLayoutEffect(() => { measureGroupIndicator() }, [activeGroup.id, groups, localeVersion, measureGroupIndicator])
     React.useEffect(() => {
       const node = stripRef.current
       if (!node || typeof ResizeObserver === 'undefined') return
-      const observer = new ResizeObserver(updateStripEdges)
+      const observer = new ResizeObserver(() => { updateStripEdges(); measureGroupIndicator() })
       observer.observe(node)
       return () => observer.disconnect()
-    }, [updateStripEdges])
+    }, [updateStripEdges, measureGroupIndicator])
     React.useEffect(() => {
       stripRef.current?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     }, [activeGroup.id])
@@ -530,7 +547,14 @@ export function createPanel({ store, api, refresh, watchPanel }) {
               type: 'button', className: 'sw-strip-arrow sw-strip-left',
               'aria-label': t('group.scrollBack'), onClick: () => scrollStrip(-1),
             }, '‹'),
-            h('div', { className: 'sw-group-tabs', ref: stripRef, onScroll: updateStripEdges },
+            h('div', {
+              className: 'sw-group-tabs', ref: stripRef, onScroll: updateStripEdges,
+              'data-indicator': groupIndicator ? 'true' : undefined,
+            },
+              groupIndicator && h('span', {
+                className: 'sw-group-indicator', 'aria-hidden': true,
+                style: { width: groupIndicator.width + 'px', transform: 'translateX(' + groupIndicator.left + 'px)' },
+              }),
               groups.map(group => h('button', {
                 key: group.id, type: 'button', className: 'sw-group-pill',
                 'data-active': group.id === activeGroup.id || undefined,
