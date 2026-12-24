@@ -50,8 +50,6 @@
 .sw-group-name::placeholder { color: var(--sw-muted); }
 .sw-group-name:hover { border-color: var(--sw-line); background: var(--sw-paper); }
 .sw-group-name:focus { border-color: var(--sw-accent); background: var(--sw-paper); outline: none; }
-.sw-group-line-count { flex: none; font-size: 10.5px; color: var(--sw-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.sw-group-confirm-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .sw-group-pill {  flex: none;  display: inline-flex;  align-items: center;  gap: 4px;  height: 26px;  padding: 0 10px;  border-radius: 999px;  border: 1px solid var(--sw-line);  background: var(--dsw-alias-bg-base, #fff);  color: var(--sw-fg);  font-size: 12px;  white-space: nowrap;}
 .sw-group-pill small { font-size: 10px;  opacity: .6;  font-variant-numeric: tabular-nums;}
 .sw-group-pill:hover { background: var(--sw-paper);}
@@ -84,7 +82,6 @@
 .sw-breadth [data-side="empty"] { background: transparent;}
 .sw-group-edit-row { flex: none;  display: flex;  align-items: center;  gap: 6px;  padding: 0 14px 6px;}
 .sw-group-input {  flex: 1 1 auto;  min-width: 0;  height: 28px;  padding: 0 8px;  border-radius: 7px;  border: 1px solid var(--sw-accent);  background: var(--sw-paper);  font-size: 12px;}
-.sw-group-confirm {  flex: none;  display: flex;  align-items: center;  gap: 6px;  flex-wrap: wrap;  margin: 0 14px 6px;  padding: 6px 8px;  border-radius: 7px;  background: color-mix(in srgb, var(--sw-red) 10%, transparent);  font-size: 11px;}
 .sw-search-hint { padding: 2px 4px 4px;  font-size: 11px;  color: var(--sw-muted);}
 /* Three data columns;  the action button floats over the gap on demand. */.sw-columns {  display: grid;  grid-template-columns: minmax(0, 1fr) var(--sw-price-w) var(--sw-move-w);  column-gap: var(--sw-gap-w);  flex: none;  padding: 2px 6px 5px 14px;  border-bottom: 1px solid var(--sw-line);  color: var(--sw-muted);  font-size: 10px;}
 .sw-columns > :nth-child(2), .sw-columns > :nth-child(3) { text-align: right;  justify-self: end;}
@@ -196,7 +193,6 @@
 @media (prefers-color-scheme: dark) { .sw-menu-item[data-danger] { color: #ff8c9a; } }
 :is(.dark, [data-theme="dark"]) .sw-menu-item[data-danger] { color: #ff8c9a; }
 .sw-menu-sep { height: 1px;  margin: 3px 2px;  background: var(--dsw-alias-border-l3, #e0e8ef);}
-.sw-confirm {  display: flex;  align-items: center;  gap: 6px;  flex-wrap: wrap;  margin-top: 8px;  padding: 6px 8px;  border-radius: 7px;  background: color-mix(in srgb, var(--sw-red) 10%, transparent);  font-size: 11px;}
 .sw-button { flex: none;  height: 28px;  padding: 0 10px;  border: 1px solid var(--sw-line);  border-radius: 8px;  background: var(--dsw-alias-bg-base, #fff);  color: var(--sw-fg);  font-size: 12px;} .sw-button:not(:disabled):hover { border-color: color-mix(in srgb, var(--sw-accent) 40%, transparent);  color: var(--sw-accent);} .sw-text { background: transparent;  border: 0;  border-radius: 5px;  padding: 4px 6px;  font-size: 12px;}
 .sw-text:not(:disabled):hover { background: color-mix(in srgb, currentColor 8%, transparent);}
 .sw-danger { color: var(--sw-red) !important;}
@@ -277,6 +273,11 @@
 .sw-batch-check[data-on] { background: var(--sw-accent); border-color: var(--sw-accent); color: var(--dsw-alias-label-primary-foreground, #fff); }
 .sw-row[data-picked] { background: color-mix(in srgb, var(--sw-accent) 8%, transparent); }
 .sw-row[data-picked]:hover { background: color-mix(in srgb, var(--sw-accent) 12%, transparent); }
-.sw-foot-confirm { background: color-mix(in srgb, var(--sw-red) 8%, var(--sw-paper)); }
 
 .sw-panel button.sw-group-ok.sw-batch-delete:not(:disabled) { background: var(--sw-red);  color: var(--dsw-alias-label-primary-foreground, #fff); }
+/* Unified bottom confirmation bar. */
+.sw-confirmbar { position: absolute;  left: 8px;  right: 8px;  bottom: 8px;  z-index: 70;  display: flex;  flex-direction: column;  gap: 6px;  padding: 8px 10px;  border: 1px solid color-mix(in srgb, var(--sw-red) 45%, transparent);  border-radius: 10px;  background: color-mix(in srgb, var(--sw-red) 8%, var(--dsw-alias-bg-base, #fff));  box-shadow: 0 10px 28px #18243b2e;  font-size: 11.5px;}
+.sw-confirmbar-text { color: var(--sw-fg);  line-height: 1.45;}
+.sw-confirmbar-actions { display: flex;  justify-content: flex-end;  align-items: center;  gap: 6px;}
+.sw-panel button.sw-confirmbar-ok { flex: none;  height: 28px;  padding: 0 12px;  border: 0;  border-radius: 7px;  background: var(--sw-red);  color: var(--dsw-alias-label-primary-foreground, #fff);  font-size: 12px;  font-weight: 600;}
+.sw-panel button.sw-confirmbar-ok:hover { filter: brightness(1.08);}
