@@ -25,6 +25,8 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     const [searchClosing, setSearchClosing] = React.useState(false)
     const [showSettings, setShowSettings] = React.useState(false)
     const [selected, setSelected] = React.useState(null)
+    const [heroId, setHeroId] = React.useState(null)
+    const heroRef = React.useRef(null)
     const [confirm, setConfirm] = React.useState(null)
     const [undo, setUndo] = React.useState(null)
     const [detailClosing, setDetailClosing] = React.useState(false)
@@ -212,6 +214,8 @@ export function createPanel({ store, api, refresh, watchPanel }) {
     }, [searching, searchClosing])
     function requestCloseDetail() {
       if (detailClosing) return
+      releaseHero()
+      setHeroId(null)
       if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) { setSelected(null); setConfirm(null); return }
       setConfirm(null)
       setDetailClosing(true)
@@ -222,6 +226,95 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       setSelected(null)
       setConfirm(null)
     }
+
+    function releaseHero() {
+      const hero = heroRef.current
+      if (!hero) return
+      heroRef.current = null
+      for (const animation of hero.animations) {
+        try { animation.cancel() } catch { /* already finished */ }
+      }
+      hero.ghost.remove()
+    }
+
+    function startHero(id, element) {
+      releaseHero()
+      setHeroId(null)
+      if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return
+      const panel = panelRef.current
+      const row = element?.closest?.('.sw-row')
+      if (!panel || !row) return
+      const box = row.getBoundingClientRect()
+      const panelBox = panel.getBoundingClientRect()
+      const ghost = row.cloneNode(true)
+      for (const attr of ['data-selected', 'data-flash', 'data-locked', 'data-dragging', 'data-editing', 'data-batch', 'data-picked']) {
+        ghost.removeAttribute(attr)
+      }
+      ghost.removeAttribute('data-symbol')
+      const quoteButton = ghost.querySelector('.sw-quote')
+      for (const attr of ['aria-current', 'aria-expanded', 'aria-controls', 'aria-pressed']) quoteButton?.removeAttribute(attr)
+      for (const node of ghost.querySelectorAll('.sw-row-actions')) node.remove()
+      ghost.classList.add('sw-hero-ghost')
+      ghost.setAttribute('aria-hidden', 'true')
+      ghost.setAttribute('inert', '')
+      ghost.style.left = box.left - panelBox.left + 'px'
+      ghost.style.top = box.top - panelBox.top + 'px'
+      ghost.style.width = box.width + 'px'
+      ghost.style.height = box.height + 'px'
+      panel.appendChild(ghost)
+      heroRef.current = {
+        id, ghost, animations: [],
+        from: { left: box.left - panelBox.left, top: box.top - panelBox.top, width: box.width },
+      }
+      setHeroId(id)
+    }
+
+    React.useLayoutEffect(() => {
+      if (!heroId || heroId !== selected) return undefined
+      const hero = heroRef.current
+      const panel = panelRef.current
+      if (!hero || hero.id !== heroId || !panel) return undefined
+      const detailEl = panel.querySelector('.sw-detail')
+      const head = detailEl?.querySelector('.sw-detail-head')
+      if (!detailEl || !head) {
+        releaseHero()
+        setHeroId(null)
+        return undefined
+      }
+      const panelBox = panel.getBoundingClientRect()
+      const headBox = head.getBoundingClientRect()
+      const dx = headBox.left - panelBox.left - hero.from.left
+      const dy = headBox.top - panelBox.top - hero.from.top
+      const scale = Math.min(1, headBox.width / hero.from.width)
+      const flight = hero.ghost.animate([
+        { transform: 'translate(0px, 0px) scale(1)', opacity: 1, offset: 0 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 1, offset: 0.78 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 0, offset: 1 },
+      ], { duration: 460, easing: 'cubic-bezier(.22,.9,.25,1)', fill: 'both' })
+      const reveal = detailEl.animate([
+        { opacity: 0, transform: 'translateY(10px) scale(.99)' },
+        { opacity: 1, transform: 'translateY(0) scale(1)' },
+      ], { duration: 300, delay: 130, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' })
+      reveal.finished.catch(() => {})
+      hero.animations.push(flight, reveal)
+      let active = true
+      const settle = () => {
+        if (!active || heroRef.current !== hero) return
+        releaseHero()
+        setHeroId(current => (current === heroId ? null : current))
+      }
+      flight.finished.then(settle, settle)
+      return () => {
+        active = false
+        flight.cancel()
+        reveal.cancel()
+        if (heroRef.current === hero) releaseHero()
+      }
+    }, [heroId, selected])
+    React.useEffect(() => {
+      if (heroId && heroId !== selected) setHeroId(null)
+    }, [heroId, selected])
+    React.useEffect(() => () => releaseHero(), [])
 
     function openRecent(id) {
       setSelected(id)
@@ -668,7 +761,12 @@ export function createPanel({ store, api, refresh, watchPanel }) {
                 editing, locked: row.id === prefs.pinned, dragging: dragId === row.id, onDragDown: startDrag,
                 detailId: 'sw-detail-' + row.id,
                 menuOpen: rowMenu?.rowId === row.id,
-                onSelect: id => { setSelected(id); setDetailClosing(false); setConfirm(null) },
+                onSelect: (id, element) => {
+                  startHero(id, element)
+                  setSelected(id)
+                  setDetailClosing(false)
+                  setConfirm(null)
+                },
                 onContext: openRowMenu,
                 onMore: openRowMenuAt,
                 batching, picked: batchPicked.has(row.id), onPick: toggleBatchPick,
@@ -706,6 +804,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
             memberships: membershipsOf(selectedRow.id),
             onTicker: prefs.ticker.includes(selectedRow.id),
                         store, localeVersion, closing: detailClosing, onClosed: finishCloseDetail,
+            heroActive: heroId === selectedRow.id,
             onClose: requestCloseDetail,
             onRequestRemove: scope => setConfirm({ type: 'remove', id: selectedRow.id, scope }),
             onMoveTo: (x, y) => openMoveMenu(selectedRow.id, x, y),

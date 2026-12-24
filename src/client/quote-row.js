@@ -32,7 +32,7 @@ export const QuoteRow = React.memo(function QuoteRow({ row, quote, status, selec
   h('button', {
     type: 'button', className: 'sw-quote', 'aria-current': selected || undefined, 'aria-label': name, 'aria-pressed': batching ? Boolean(picked) : undefined,
     'aria-expanded': selected, 'aria-controls': selected ? detailId : undefined,
-    onClick: () => { if (editing || batching) return; onSelect(row.id) },
+    onClick: event => { if (editing || batching) return; onSelect(row.id, event.currentTarget) },
     onContextMenu: event => { event.preventDefault(); event.stopPropagation(); if (!editing && !batching) onContext(row, event) },
   },
   h('span', { className: 'sw-identity' },

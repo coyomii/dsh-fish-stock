@@ -9,7 +9,7 @@ import { quoteTimeLabel } from './view.js'
 /** Bottom sheet: the selected stock's facts, pinned in place under the list. */
 export function Detail({
   row, quote, pinned, position, length, tickerIndex, tickerLength, groupCount, memberships,
-  onTicker, store, onClose, onRequestRemove, onMoveTo, localeVersion, closing, onClosed,
+  onTicker, store, onClose, onRequestRemove, onMoveTo, localeVersion, closing, onClosed, heroActive,
 }) {
   const [menuAt, setMenuAt] = React.useState(null)
   const more = React.useRef(null)
@@ -30,7 +30,7 @@ export function Detail({
   }, [row.id])
   React.useLayoutEffect(() => {
     const el = sheet.current
-    if (!el || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return
+    if (!el || heroActive || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return
     const height = el.getBoundingClientRect().height
     if (!height) return
     el.style.overflow = 'hidden'

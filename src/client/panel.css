@@ -294,3 +294,6 @@
 .sw-undo-progress { position: absolute;  left: 0;  bottom: 0;  height: 2px;  width: 100%;  background: var(--sw-accent);  transform-origin: left;  animation: sw-undo-countdown 5s linear forwards;}
 @keyframes sw-undo-countdown { from { transform: scaleX(1);} to { transform: scaleX(0);} }
 @media (prefers-reduced-motion: reduce) { .sw-undo-progress { animation: none; } }
+
+/* Row → detail "hero" flight: a clone of the clicked row that travels to the detail header. */
+.sw-hero-ghost {  position: absolute !important;  z-index: 95;  margin: 0 !important;  pointer-events: none;  border: 1px solid var(--sw-line);  border-radius: 9px;  background: var(--dsw-alias-bg-base, #fff);  box-shadow: 0 14px 34px #18243b2e;  overflow: hidden;  transform-origin: top left;  will-change: transform, opacity;}
