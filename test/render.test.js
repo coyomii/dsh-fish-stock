@@ -102,3 +102,72 @@ test('the panel renders in one-group and multi-group states', async () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+function splitHarness() {
+  const client = name => join(project, 'src/client/', name)
+  return `
+import { SettingsView } from ${JSON.stringify(client('settings.js'))}
+import { Detail } from ${JSON.stringify(client('detail.js'))}
+import { Menu, SortMenu } from ${JSON.stringify(client('menus.js'))}
+import { ConfirmBar } from ${JSON.stringify(client('confirm-bar.js'))}
+import { createStore } from ${JSON.stringify(join(project, 'src/client/state.js'))}
+
+// Menu/SortMenu pass document.body to the portal stub; the effects that use
+// document listeners never run because the React stub's effects are no-ops.
+globalThis.document = { body: {} }
+
+const values = new Map()
+const storage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) }
+const store = createStore(storage)
+store.add({ id: 'SH.600519', name: '贵州茅台' })
+const state = store.get()
+
+const render = node => {
+  let count = 0
+  const walk = value => {
+    if (Array.isArray(value)) { value.forEach(walk); return }
+    if (!value || typeof value !== 'object') return
+    if (value.type) count += 1
+    for (const prop of Object.values(value.props ?? {})) if (Array.isArray(prop)) walk(prop)
+    if (value.children) walk(value.children)
+  }
+  walk(node)
+  return count
+}
+
+export const settings = render(SettingsView({
+  prefs: state.prefs, cached: state.cached, stats: state.stats, store,
+  onDone() {}, onConfirmGroup() {},
+}))
+export const detail = render(Detail({
+  row: { id: 'SH.600519', market: 'SH', code: '600519', name: '贵州茅台' }, quote: undefined,
+  pinned: false, position: 0, length: 1, tickerIndex: -1, tickerLength: 0, groupCount: 1, memberships: 1,
+  onTicker: false, store, onClose() {}, onRequestRemove() {}, onMoveTo() {}, localeVersion: 0, closing: false,
+}))
+export const menu = render(Menu({ x: 10, y: 10, anchor: null, items: [{ key: 'a', label: '测试', onSelect() {} }], onClose() {} }))
+export const sortMenu = render(SortMenu({ x: 10, y: 10, anchor: null, sort: 'manual', editing: false, canEdit: true, onSelect() {}, onSave() {}, onClose() {} }))
+export const confirm = render(ConfirmBar({ view: { text: '删除？', run() {} }, onCancel() {} }))
+`
+}
+
+test('split detail, settings and menu components still render', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sw-split-'))
+  try {
+    writeFileSync(join(dir, 'react.js'), REACT_STUB)
+    writeFileSync(join(dir, 'react-dom.js'), PORTAL_STUB)
+    const entry = join(dir, 'entry.js')
+    writeFileSync(entry, splitHarness())
+    const bundled = await build({
+      entryPoints: [entry], bundle: true, platform: 'node', format: 'esm', write: false,
+      loader: { '.css': 'text' },
+      alias: { react: join(dir, 'react.js'), 'react-dom': join(dir, 'react-dom.js') },
+      logLevel: 'silent',
+    })
+    const module = await import('data:text/javascript;base64,' + Buffer.from(bundled.outputFiles[0].text).toString('base64'))
+    for (const name of ['settings', 'detail', 'menu', 'sortMenu', 'confirm']) {
+      assert.ok(module[name] > 0, name + ' render produced no elements')
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
