@@ -289,7 +289,8 @@ export function createPanel({ store, api, refresh, watchPanel }) {
         width: detailBox.width,
         height: detailBox.height,
       }
-      const total = 900
+      const HERO_SLOW = 10 // local preview: 10× slower than the normal 900ms
+      const total = 900 * HERO_SLOW
       const shell = hero.ghost.animate([
         { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px', borderRadius: '9px', boxShadow: '0 14px 34px #18243b2e', offset: 0, easing: 'cubic-bezier(.22,.85,.3,1)' },
         { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: from.height + 'px', borderRadius: '10px', boxShadow: '0 14px 34px #18243b2e', offset: 0.42, easing: 'cubic-bezier(.24,.9,.3,1)' },
@@ -311,7 +312,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       const show = detailEl.animate([
         { opacity: 0 },
         { opacity: 1 },
-      ], { duration: 90, delay: Math.round(total * 0.39), easing: 'ease-out', fill: 'both' })
+      ], { duration: 90 * HERO_SLOW, delay: Math.round(total * 0.39), easing: 'ease-out', fill: 'both' })
       expand.finished.catch(() => {})
       show.finished.catch(() => {})
       hero.animations.push(shell, expand, show, ...(fade ? [fade] : []))
