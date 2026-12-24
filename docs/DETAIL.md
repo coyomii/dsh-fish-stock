@@ -4,7 +4,7 @@ DSH Stock Watch — A-share, index and Hong Kong quotes in the DeepSeek Harness 
 
 ![Pinned quote chips in the composer; right-click to open, unpin or remove](images/ticker.png)
 
-- **Search**: click the magnifier to expand the search field, type a name or code (`SH.600519`, `HK.00700`), press Enter for the first match or click a result; new stocks go to the active group.
+- **Search**: click the magnifier to expand the search field, type a name or code (`SH.600519`, `HK.00700`), press Enter for the first match or click a result; new stocks go to the active group. While the search is open you can still switch groups from the pills: the field and results stay open and the add goes to the newly active group.
 - **Groups**: one stock can belong to several groups. Click a pill to switch, `+` creates a group, `⋯` (or right-click) opens the group menu: Rename group / Move group left / Move group right / Batch remove stocks / Delete group. Deleting a group removes the stocks that only belong to it; stocks shared with another group stay.
 - **Sorting**: custom drag order, added time, name or change percent, with asc/desc; clicking the name or change header also toggles direction.
 - **Batch remove**: `⋯` → "Batch remove stocks", click a row to select it (select all is available), then "Remove selected" and confirm. After removing stocks, deleting a group or batch removing, a 5-second Undo bar appears at the bottom.

@@ -70,6 +70,9 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       const outside = event => {
         if (searchRef.current?.contains(event.target)) return
         if (event.target.closest?.('[data-search-field], .sw-search-box')) return
+        // Switching groups is allowed while searching: keep the field and results open
+        // so the add is retargeted to the group the user actually wants.
+        if (event.target.closest?.('.sw-group-pill, .sw-strip-arrow')) return
         closeSearch()
       }
       document.addEventListener('pointerdown', outside, true)
@@ -420,6 +423,8 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       setBatching(false)
       setBatchPicked(new Set())
       setConfirm(null)
+      // Search stays open across a group switch; put the caret back so typing continues.
+      if (searching) queryRef.current?.focus({ preventScroll: true })
     }
 
     function startBatch() {
