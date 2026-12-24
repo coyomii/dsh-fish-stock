@@ -264,7 +264,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       panel.appendChild(ghost)
       heroRef.current = {
         id, ghost, animations: [],
-        from: { left: box.left - panelBox.left, top: box.top - panelBox.top, width: box.width },
+        from: { left: box.left - panelBox.left, top: box.top - panelBox.top, width: box.width, height: box.height },
       }
       setHeroId(id)
     }
@@ -298,31 +298,43 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       const content = hero.ghost.querySelector('.sw-quote')
       const fade = content?.animate([
         { opacity: 1, offset: 0 },
-        { opacity: 1, offset: 0.34 },
-        { opacity: 0, offset: 0.65 },
+        { opacity: 1, offset: 0.18 },
+        { opacity: 0, offset: 0.38 },
       ], { duration: total, easing: 'ease-out', fill: 'both' })
       detailEl.style.pointerEvents = 'none'
-      const reveal = detailEl.animate([
+      detailEl.style.position = 'relative'
+      detailEl.style.zIndex = '96'
+      const expand = detailEl.animate([
+        { clipPath: `inset(0px 0px ${Math.max(0, to.height - from.height)}px 0px)` },
+        { clipPath: 'inset(0px 0px 0px 0px)' },
+      ], { duration: Math.round(total * 0.58), delay: Math.round(total * 0.42), easing: 'cubic-bezier(.24,.9,.3,1)', fill: 'both' })
+      const show = detailEl.animate([
         { opacity: 0 },
         { opacity: 1 },
-      ], { duration: 220, delay: total - 220, easing: 'ease-out', fill: 'backwards' })
-      reveal.finished.catch(() => {})
-      hero.animations.push(shell, reveal, ...(fade ? [fade] : []))
+      ], { duration: 90, delay: Math.round(total * 0.39), easing: 'ease-out', fill: 'both' })
+      expand.finished.catch(() => {})
+      show.finished.catch(() => {})
+      hero.animations.push(shell, expand, show, ...(fade ? [fade] : []))
       let active = true
       const settle = () => {
         if (!active || heroRef.current !== hero) return
         releaseHero()
         detailEl.style.pointerEvents = ''
+        detailEl.style.zIndex = ''
+        detailEl.style.position = ''
         setHeroId(current => (current === heroId ? null : current))
       }
-      const finished = [shell.finished, reveal.finished, ...(fade ? [fade.finished] : [])].map(promise => promise.catch(() => {}))
+      const finished = [shell.finished, expand.finished, show.finished, ...(fade ? [fade.finished] : [])].map(promise => promise.catch(() => {}))
       Promise.all(finished).then(settle)
       return () => {
         active = false
         shell.cancel()
-        reveal.cancel()
+        expand.cancel()
+        show.cancel()
         fade?.cancel()
         detailEl.style.pointerEvents = ''
+        detailEl.style.zIndex = ''
+        detailEl.style.position = ''
         if (heroRef.current === hero) releaseHero()
       }
     }, [heroId, selected])
