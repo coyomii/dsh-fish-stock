@@ -298,7 +298,8 @@ export function createPanel({ store, api, refresh, watchPanel }) {
       const from = hero.from
       const panelBox = panel.getBoundingClientRect()
       const detailBox = detailEl.getBoundingClientRect()
-      const total = 900
+      const HERO_SLOW = 10 // local preview: 10× slower than the normal 900ms
+      const total = 900 * HERO_SLOW
       let animations = []
 
       // getComputedStyle is live: read the natural metrics before overriding them.
@@ -345,7 +346,7 @@ export function createPanel({ store, api, refresh, watchPanel }) {
           backgroundColor: ghostStyle.backgroundColor, borderColor: ghostStyle.borderTopColor, borderWidth: '1px',
           borderRadius: '10px', boxShadow: '0 14px 34px #18243b2e',
         },
-      ], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' }))
+      ], { duration: 220 * HERO_SLOW, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' }))
 
       // Fly to the sheet's top-left corner keeping the row height, then unfold to the full card.
       animations.push(hero.ghost.animate([
@@ -362,18 +363,18 @@ export function createPanel({ store, api, refresh, watchPanel }) {
         { clipPath: `inset(0px 0px ${Math.max(0, full - h0)}px 0px)` },
         { clipPath: 'inset(0px 0px 0px 0px)' },
       ], { duration: T2, delay: T1, easing: ease, fill: 'both' }))
-      const showStart = T1 - 16
+      const showStart = T1 - 16 * HERO_SLOW
       animations.push(detailEl.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: 150, delay: showStart, easing: 'ease-out', fill: 'both',
+        duration: 150 * HERO_SLOW, delay: showStart, easing: 'ease-out', fill: 'both',
       }))
       const content = hero.ghost.querySelector('.sw-quote')
       const fade = content?.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: 96, delay: showStart - 96, easing: 'ease-in', fill: 'both',
+        duration: 96 * HERO_SLOW, delay: showStart - 96 * HERO_SLOW, easing: 'ease-in', fill: 'both',
       })
       if (fade) animations.push(fade)
 
       const revealRow = hero.row.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: 180, delay: Math.round(total * 0.42), fill: 'both',
+        duration: 180 * HERO_SLOW, delay: Math.round(total * 0.42), fill: 'both',
       })
       animations.push(revealRow)
       hero.animations = animations
