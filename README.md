@@ -12,10 +12,10 @@ DeepSeek Harness（DSH）右侧栏的自选行情插件：A 股、指数和港�
 
 ## 安装
 
-目标宿主为 DeepSeek Harness 0.3.0-rc.1，从 npm 安装：
+目标宿主为 DeepSeek Harness 0.4.0-rc.1，从 npm 安装：
 
 ```powershell
-dsh plugin --profile desktop add dsh-fish-stock@1.1.10
+dsh plugin --profile desktop add dsh-fish-stock@1.1.11
 ```
 
 本地开发时可在 DSH 插件页选择构建好的 `dsh-fish-stock-<版本>.tgz`，或把插件目录交给 `plugin_manager install_bundle`。
